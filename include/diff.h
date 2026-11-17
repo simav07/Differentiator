@@ -8,6 +8,29 @@
 
 #include <getopt.h>
 
-err_t ArgvParser(int argc, const char * argv[], const char ** readFrom, const char ** writeTo);
+enum TYPES {
+    OP,
+    VAR,
+    CONST,
+};
+
+enum OPER {
+    ADD,
+    SUB,
+    MUL,
+};
+
+struct difNode_t {
+    enum TYPES type;
+    double value; // FIXME: union
+    difNode_t * left;
+    difNode_t * right;
+    difNode_t * parent;
+};
+
+// ---------------------------------------------------------------
+// Functions
+// ---------------------------------------------------------------
+err_t ArgvParser(int argc, char * argv[], const char ** readFrom, const char ** writeTo);
 
 #endif
