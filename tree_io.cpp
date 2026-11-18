@@ -1,6 +1,11 @@
 #include "include/tree_io.h"
 #include "include/file_io.h"
-#include "include/diff.h"
+#include <ctype.h>
+
+static enum NODE_TYPES GetOperatorType(const char * operBuffer);
+static err_t GetConstValue(const char * operBuffer, constValue_t * newValue);
+static err_t GetVarValue(const char * operBuffer, varValue_t * newValue);
+static err_t GetOperValue(const char * operBuffer, operValue_t * newValue);
 
 void PrintTree(FILE * stream, const treeNode_t * node) {
 
@@ -194,5 +199,79 @@ err_t SetNodeData(const char * operBuffer, enum NODE_TYPES * type, treeElem_t * 
 
     *value = newData;
     *type = newType;
+    return ERR_OK;
+}
+
+static enum NODE_TYPES GetOperatorType(const char * operBuffer) {
+
+    ASSERT(operBuffer);
+
+    // FIXME: why functions like GetOperValue always start? what about const buffer?
+    // it is shit
+    operValue_t operValue = OP_ADD;
+    if (GetOperValue(operBuffer, &operValue) == ERR_OK) return NODE_OP;
+
+    varValue_t varValue = 0;
+    if (GetVarValue(operBuffer, &varValue) == ERR_OK) return NODE_VAR;
+
+    constValue_t constValue = 0;
+    if (GetConstValue(operBuffer, &constValue) == ERR_OK) return NODE_CONST;
+
+    return NODE_NONE;
+}
+
+static err_t GetConstValue(const char * operBuffer, constValue_t * newValue) {
+
+    ASSERT(operBuffer);
+    ASSERT(newValue);
+
+    constValue_t value = 0;
+    int offset = 0;
+    int count = sscanf(operBuffer, CONST_TYPE "%n", &value, &offset);
+    if (count != 1 || operBuffer[offset] != '\0') return ERR_GET_CONST;
+
+    *newValue = value;
+
+    return ERR_OK;
+}
+
+static err_t GetVarValue(const char * operBuffer, varValue_t * newValue) {
+
+    ASSERT(operBuffer);
+    ASSERT(newValue);
+
+    if (strlen(operBuffer) != 1 || !isalpha(*operBuffer)) return ERR_INPUT;
+
+    char value = '\0';
+    int count = sscanf(operBuffer, VAR_TYPE, &value);
+    if (count != 1) return ERR_INPUT;
+
+    *newValue = (unsigned char)value;
+
+    return ERR_OK;
+}
+
+#define CASE_OPERATION(symbol, enumValue) case symbol: \
+                                            *newValue = enumValue; \
+                                            break;
+
+static err_t GetOperValue(const char * operBuffer, operValue_t * newValue) {
+
+    ASSERT(operBuffer);
+    ASSERT(newValue);
+
+    if (strlen(operBuffer) != 1) return ERR_GET_OP;
+
+    int operation = (unsigned char)*operBuffer;
+
+    switch (operation) {
+
+        CASE_OPERATION('*', OP_MUL);
+        CASE_OPERATION('+', OP_ADD);
+        CASE_OPERATION('-', OP_SUB);
+
+        default: return ERR_GET_OP;
+    }
+
     return ERR_OK;
 }
