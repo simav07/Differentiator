@@ -36,7 +36,7 @@ err_t ReadTxtFile(const char filename[], const char mode[], FileStat * fileInfo)
         return false;
     }
     
-    if (openMode != "rb") {
+    if (strcmp(openMode, "rb") != 0) {
         size_t bytesRead = fread(buffer, sizeof(char), fileInfo->sizeInBytes, file_p);
 
         if (ferror(file_p)) {

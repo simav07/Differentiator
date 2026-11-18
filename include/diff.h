@@ -8,29 +8,15 @@
 
 #include <getopt.h>
 
-enum TYPES {
-    OP,
-    VAR,
-    CONST,
-};
-
-enum OPER {
-    ADD,
-    SUB,
-    MUL,
-};
-
-struct difNode_t {
-    enum TYPES type;
-    double value; // FIXME: union
-    difNode_t * left;
-    difNode_t * right;
-    difNode_t * parent;
-};
-
 // ---------------------------------------------------------------
 // Functions
 // ---------------------------------------------------------------
 err_t ArgvParser(int argc, char * argv[], const char ** readFrom, const char ** writeTo);
+
+enum NODE_TYPES GetOperatorType(const char * operBuffer);
+
+err_t GetConstValue(const char * operBuffer, constValue_t * newValue);
+err_t GetVarValue(const char * operBuffer, varValue_t * newValue);
+err_t GetOperValue(const char * operBuffer, operValue_t * newValue);
 
 #endif

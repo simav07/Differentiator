@@ -4,10 +4,13 @@ err_t NodeVerify(const treeNode_t * node) {
 
     ASSERT(node);
 
-    treeNode_t * parent = node->parent;
     treeNode_t * left   = node->left;
     treeNode_t * right  = node->right;
-    treeElem_t   value  = node->value;
+
+    if (node->type != NODE_CONST && node->type != NODE_VAR &&
+        node->type != NODE_OP && node->type != NODE_NONE) return ERR_SET_DATA;
+    if (node->type == NODE_OP && node->value.opVal != OP_ADD &&
+        node->value.opVal != OP_SUB && node->value.opVal != OP_MUL) return ERR_OP;
 
     if (left == right && left != NULL)      return ERR_CHILDS;
     if (node->isFictitious && 
@@ -27,7 +30,7 @@ static err_t VerifySubTree(const treeNode_t * node) {
 
     if (!node) return ERR_OK;
     if (node->isFictitious) return ERR_FICT;
-    if (!node->value) return ERR_SET_DATA;
+    if (IsPoison(node->type)) return ERR_SET_DATA;
     if (node->left == node || node->right == node || node->parent == node) return ERR_LOOP;
 
     // Check parent links before descending: a cycle or shared child breaks them.
@@ -43,7 +46,7 @@ err_t TreeVerify(const binTree * tree) {
 
     if (!tree || !tree->ficPointer || !tree->ficPointer->isFictitious) return ERR_FICT;
     if (tree->ficPointer->right) return ERR_FICT;
-    if (!tree->ficPointer->value) return ERR_SET_DATA;
+    if (!IsPoison(tree->ficPointer->type)) return ERR_SET_DATA;
 
     err_t verifyStat = NodeVerify(tree->ficPointer);
     IS_STAT_OK(verifyStat);
@@ -54,7 +57,8 @@ err_t TreeCtor(binTree * tree) {
 
     ASSERT(tree);
 
-    treeNode_t * newNullPtr = MakeNode(TREE_POISON);
+    treeElem_t value = {};
+    treeNode_t * newNullPtr = MakeNode(TREE_POISON, value);
     if (!newNullPtr) return ERR_FICT;
 
     newNullPtr->isFictitious = true;
@@ -68,6 +72,8 @@ void TreeDtor(binTree * tree) {
 
     ASSERT(tree);
 
+    if (!tree->ficPointer) return;
+
     treeNode_t * root = tree->ficPointer->left;
 
     if (root) {
@@ -76,9 +82,10 @@ void TreeDtor(binTree * tree) {
     }
 
     free(tree->ficPointer);
+    tree->ficPointer = NULL;
 }
 
-struct treeNode_t * MakeNode(treeElem_t val) {
+struct treeNode_t * MakeNode(enum NODE_TYPES type, treeElem_t val) {
 
     treeNode_t * newNode = (treeNode_t *)calloc(1, sizeof(treeNode_t));
     if (newNode == NULL) return NULL;
@@ -87,31 +94,34 @@ struct treeNode_t * MakeNode(treeElem_t val) {
     newNode->right  = NULL;
     newNode->parent = NULL;
 
-    err_t setStat = SetNodeValue(newNode, val);
-    if (setStat != ERR_OK) return NULL;
+    err_t setStat = SetNodeValue(newNode, type, val);
+    if (setStat != ERR_OK) {
+        free(newNode);
+        return NULL;
+    }
 
     newNode->isFictitious = false;
     
     return newNode;
 }
 
-err_t SetNodeValue(treeNode_t * node, treeElem_t val) {
+err_t SetNodeValue(treeNode_t * node, enum NODE_TYPES type, treeElem_t val) {
 
     ASSERT(node);
-    
-    treeElem_t newData = strdup(val);
-    if (newData == NULL) return ERR_SET_DATA;
-    
-    node->value = newData;
+
+    node->type  = type;
+    node->value = val;
     
     return NodeVerify(node);
 }
 
-err_t GetNodeValue(treeNode_t * node, treeElem_t * val) {
+err_t GetNodeValue(treeNode_t * node, enum NODE_TYPES * type, treeElem_t * val) {
 
     ASSERT(node);
     ASSERT(val);
+    ASSERT(type);
 
+    *type = node->type;
     *val = node->value;
 
     return NodeVerify(node);
@@ -189,7 +199,6 @@ err_t DeleteSubTree(treeNode_t * node) {
         err_t delStat    = DeleteSubTree(right);
         IS_STAT_OK(delStat);
     }
-    free(node->value);
     free(node);
 
     return ERR_OK;
@@ -217,8 +226,10 @@ void NodeDump(FILE * stream, const treeNode_t * node) {
     // Verify
 
     fprintf(stream, "\n\t < NODE DUMP >\n");
-    fprintf(stream, "Node ptr: %p\n", node);
-    fprintf(stream, "Value:    " TREE_ELEM_T " ", node->value);
+    fprintf(stream, "Node ptr: %p\n", (const void *)node);
+    fprintf(stream, "Value:    ");
+    PrintNodeValue(stream, node);
+    fprintf(stream, " ");
     
     if (node->isFictitious) 
         fprintf(stream, "[FICTITIOUS]");
@@ -226,15 +237,15 @@ void NodeDump(FILE * stream, const treeNode_t * node) {
     
     fprintf(stream, "Parent:   ");
     if (node->parent == NULL) fprintf(stream, "%s\n", "NULL");
-    else                      fprintf(stream, "%p\n", node->parent);
+    else                      fprintf(stream, "%p\n", (const void *)node->parent);
 
     fprintf(stream, "Left:     ");
     if (node->left == NULL)   fprintf(stream, "%s\n", "NULL");
-    else                      fprintf(stream, "%p\n", node->left);
+    else                      fprintf(stream, "%p\n", (const void *)node->left);
 
     fprintf(stream, "Right:    ");
     if (node->right == NULL)  fprintf(stream, "%s\n", "NULL");
-    else                      fprintf(stream, "%p\n", node->right);
+    else                      fprintf(stream, "%p\n", (const void *)node->right);
 
 }
 
@@ -244,9 +255,31 @@ bool IsRoot(const treeNode_t * node) {
     return (node->parent != NULL && node->parent->isFictitious);
 }
 
-bool IsPoison(treeElem_t value) {
+void PrintNodeValue(FILE * stream, const treeNode_t * node) {
 
-    if (strcmp(value, TREE_POISON) == 0) return true;
+    ASSERT(stream);
+    ASSERT(node);
 
-    return false;
+    switch (node->type) {
+
+        case (NODE_CONST): fprintf(stream, "%.17g", node->value.constVal); break;
+        case (NODE_VAR):   fprintf(stream, VAR_TYPE, node->value.varVal); break;
+        case (NODE_OP):
+            switch (node->value.opVal) {
+
+                case (OP_ADD): fprintf(stream, "+"); break;
+                case (OP_SUB): fprintf(stream, "-"); break;
+                case (OP_MUL): fprintf(stream, "*"); break;
+                default:       fprintf(stream, "INVALID_OP"); break;
+            }
+            break;
+
+        case (NODE_NONE): fprintf(stream, "NONE"); break;
+        default:          fprintf(stream, "INVALID_TYPE"); break;
+    }
+}
+
+bool IsPoison(enum NODE_TYPES type) {
+
+    return type == TREE_POISON;
 }

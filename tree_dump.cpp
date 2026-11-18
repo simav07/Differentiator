@@ -231,10 +231,12 @@ static void WriteGraphNode(FILE * stream, const nodeArray_t * nodes, size_t i) {
     else if (node->parent && node->parent->isFictitious)    fprintf(stream, " ROOT");
     else if (node->parent == NULL)                          fprintf(stream, " DETACHED");
 
-    fprintf(stream, " } | { " TREE_ELEM_T " } |  { <parent> parent = %s } "
+    fprintf(stream, " } | { ");
+    PrintNodeValue(stream, node);
+    fprintf(stream, " } |  { <parent> parent = %s } "
                     " | { <left> left = %s "
                     " | <right> right = %s } }\"];\n",
-                    node->value, parentStr, leftStr, rightStr);
+                    parentStr, leftStr, rightStr);
 
     if (node->isFictitious)        fprintf(stream, "n%zu [fillcolor=\"#7EA46D\"];\n", i);
     else if (node->parent == NULL) fprintf(stream, "n%zu [fillcolor=\"#D3D3D3\"];\n", i);

@@ -1,10 +1,7 @@
 #ifndef TREE
 #define TREE
 
-typedef char * treeElem_t;
 typedef int    err_t;
-
-#define TREE_ELEM_T "%s"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,8 +15,37 @@ typedef int    err_t;
 
 #define NULL_CHILD  "#"
 
+#define CONST_TYPE "%lg"
+#define VAR_TYPE   "%c"
+
+enum NODE_TYPES {
+    NODE_OP,
+    NODE_VAR,
+    NODE_CONST,
+    NODE_NONE,
+};
+
+enum NODE_OPER {
+    OP_ADD,
+    OP_SUB,
+    OP_MUL,
+};
+
+typedef double         constValue_t;
+typedef int            varValue_t;
+typedef enum NODE_OPER operValue_t;
+
+union NodeValue {
+    constValue_t constVal;
+    varValue_t   varVal;
+    operValue_t  opVal;
+};
+
+typedef union NodeValue treeElem_t;
+
 struct treeNode_t {
 
+    enum NODE_TYPES type;
     treeElem_t value;
     
     treeNode_t * left;
@@ -33,18 +59,18 @@ struct binTree {
     treeNode_t * ficPointer;
 };
 
-static char TREE_POISON[] = "NONE";
+const enum NODE_TYPES TREE_POISON = NODE_NONE;
 
 const size_t MAX_NODE_MESSAGE = 128;
 
 err_t TreeCtor(binTree * tree);
 void  TreeDtor(binTree * tree);
 
-struct treeNode_t * MakeNode(treeElem_t val);
+struct treeNode_t * MakeNode(enum NODE_TYPES type, treeElem_t val);
 // err_t DeleteNode(treeNode_t * node);
 
-err_t SetNodeValue(treeNode_t * node, treeElem_t val);
-err_t GetNodeValue(treeNode_t * node, treeElem_t * val);
+err_t SetNodeValue(treeNode_t * node, enum NODE_TYPES type, treeElem_t val);
+err_t GetNodeValue(treeNode_t * node, enum NODE_TYPES * type, treeElem_t * val);
 
 // struct treeNode_t * FindReplacementForDelete(treeNode_t * node);
 // struct treeNode_t * GetReplacementNode(treeNode_t * node);
@@ -59,11 +85,12 @@ err_t DeleteSubTree(treeNode_t * node);
 err_t UnlinkSubTree(treeNode_t * node);
 
 void NodeDump (FILE * stream, const treeNode_t * node);
+void PrintNodeValue(FILE * stream, const treeNode_t * node);
 
 err_t NodeVerify(const treeNode_t * node);
 err_t TreeVerify(const binTree * tree);
 
-bool IsPoison(treeElem_t value);
+bool IsPoison(enum NODE_TYPES type);
 bool IsRoot  (const treeNode_t * node);
 
 #endif

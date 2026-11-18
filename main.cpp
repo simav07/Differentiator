@@ -7,7 +7,7 @@ ROAD MAP:
 1. struct, enum with operation types and variables
 2. Function NewNode and DLS
 3. Graphical dump
-4. .tex dump
+4. .tex dump (logging)
 5. Reading
 6. Diff + _DL, _DR
 7. Dump a tree with differential
@@ -29,7 +29,7 @@ int main(int argc, char * argv[]) {
     err_t ctorStat  = TreeCtor(&tree);
     IS_STAT_OK(ctorStat);
 
-    err_t restoreStat = RestoreTree(writeTo, &tree);
+    err_t restoreStat = RestoreTree(readFrom, &tree);
     if (restoreStat != ERR_OK) {
         PRINT_DEBUG("ERROR OF RESTORE\n");
         TreeDtor(&tree);
@@ -38,18 +38,21 @@ int main(int argc, char * argv[]) {
 
     FILE * htmlStream = NULL;
     err_t htmlStat = PrepareHTML(&htmlStream);
-    IS_STAT_OK(htmlStat);
+    if (htmlStat != ERR_OK) {
+        TreeDtor(&tree);
+        return htmlStat;
+    }
 
     err_t dumpStat = TreeDump(htmlStream, tree.ficPointer);
     if (dumpStat != ERR_OK) {
         PRINT_DEBUG("ERROR OF TREE DUMP\n");
         fclose(htmlStream);
+        TreeDtor(&tree);
         return dumpStat;
     }
 
     int closeStat = fclose(htmlStream);
-    if (closeStat != 0) return ERR_FILEWRITE;
 
     TreeDtor(&tree);
-
+    if (closeStat != 0) return ERR_FILEWRITE;
 }

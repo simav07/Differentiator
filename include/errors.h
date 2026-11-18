@@ -31,6 +31,9 @@ enum ERRORS {
     ERR_GET_STRING,
     ERR_FIND_OBJECT,
     ERR_GET_DEFINITION,
+    ERR_OP,
+    ERR_GET_CONST,
+    ERR_GET_OP,
 
     END,
     CONTINUE,

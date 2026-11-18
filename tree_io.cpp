@@ -1,5 +1,6 @@
 #include "include/tree_io.h"
 #include "include/file_io.h"
+#include "include/diff.h"
 
 void PrintTree(FILE * stream, const treeNode_t * node) {
 
@@ -7,7 +8,7 @@ void PrintTree(FILE * stream, const treeNode_t * node) {
     ASSERT(node);
 
     fprintf(stream, "(");
-    fprintf(stream, TREE_ELEM_T, node->value);
+    PrintNodeValue(stream, node);
 
     if (node->left) PrintTree(stream, node->left);
     else            fprintf(stream, NULL_CHILD);
@@ -23,6 +24,8 @@ err_t RestoreTree(const char * filename, binTree * tree) {
 
     ASSERT(filename);
     ASSERT(tree);
+
+    if (!tree->ficPointer) return ERR_FICT;
     
     if (tree->ficPointer != NULL &&
     (tree->ficPointer->left != NULL ||
@@ -36,8 +39,16 @@ err_t RestoreTree(const char * filename, binTree * tree) {
 
     treeNode_t * newRoot = NULL;
     err_t makeStat = MakeTree(&cursor, tree->ficPointer, &newRoot);
-    IS_STAT_OK(makeStat);
-    if (!newRoot) return ERR_RESTORE;
+
+    if (makeStat != ERR_OK || !newRoot) {
+        if (newRoot) {
+            newRoot->parent = NULL;
+            DeleteSubTree(newRoot);
+        }
+
+        free(buffer);
+        return makeStat != ERR_OK ? makeStat : ERR_RESTORE;
+    }
 
     tree->ficPointer->left = newRoot;
 
@@ -69,75 +80,119 @@ err_t MakeTree(const char ** buffer, treeNode_t * parent, treeNode_t ** newTree)
     ASSERT(newTree);
     ASSERT(parent);
 
+    *newTree = NULL;
+
+    if (**buffer == '#') {
+        (*buffer)++;
+        return ERR_OK;
+    }
+
     treeNode_t * newSubTree = NULL;
 
     if (**buffer == '(') {
     
-        treeElem_t newValue = 0;
-        const char * nextPtr = FGetNodeData(*buffer + 1, &newValue);
+        treeElem_t newValue = {};
+        enum NODE_TYPES type = NODE_NONE;
+        const char * nextPtr = ReadBuffer(*buffer + 1, &type, &newValue);
         if (!nextPtr) return ERR_GET_ORDER;
         *buffer = nextPtr;
 
-        treeNode_t * newNode = MakeNode(newValue);
-        free(newValue);
+        treeNode_t * newNode = MakeNode(type, newValue);
         if (!newNode) return ERR_MAKE_NODE;
 
         treeNode_t * leftSubTree  = NULL;
         treeNode_t * rightSubTree = NULL;
 
         err_t leftStat = MakeTree(buffer, newNode, &leftSubTree);
-        IS_STAT_OK(leftStat);
+        if (leftStat != ERR_OK) {
+            DeleteSubTree(newNode);
+            return leftStat;
+        }
+        newNode->left = leftSubTree;
         
         err_t rightStat = MakeTree(buffer, newNode, &rightSubTree);
-        IS_STAT_OK(rightStat);
+        if (rightStat != ERR_OK) {
+            DeleteSubTree(newNode);
+            return rightStat;
+        }
         
         newNode->left   = leftSubTree;
         newNode->right  = rightSubTree;
-        newNode->parent = parent;
         newSubTree      = newNode;
     }
-    
-    if (**buffer == '#') {
-        (*buffer)++;
-        *newTree = NULL;
-        return ERR_OK;
-    }
 
-    if (**buffer == ')') {
+    if (newSubTree && **buffer == ')') {
         (*buffer)++;
+        newSubTree->parent = parent;
         *newTree = newSubTree;
         return ERR_OK;
     }
+
+    if (newSubTree) DeleteSubTree(newSubTree);
     
     ASSERT(*buffer);
     return ERR_RESTORE;
 }
 
-const char * FGetNodeData(const char * beginData, treeElem_t * data) {
+const char * ReadBuffer(const char * beginData, enum NODE_TYPES * type, treeElem_t * data) {
+
+    ASSERT(beginData);
+    ASSERT(type);
+    ASSERT(data);
 
     char buffer[MAX_NODE_MESSAGE] = "";
     int offset = 0;
     err_t readStat = sscanf(beginData, "%" LEN_LIMIT "[^)#(]%n", buffer, &offset);
     if (readStat != 1) return NULL;
 
-    err_t setStat = SetNodeData(buffer, data);
+    err_t setStat = SetNodeData(buffer, type, data);
     if (setStat != ERR_OK) {
-        *data = TREE_POISON;
+        *type = TREE_POISON;
         return NULL;
     }
 
     return beginData + offset;
 }
 
-err_t SetNodeData(const char * message, treeElem_t * data) {
+err_t SetNodeData(const char * operBuffer, enum NODE_TYPES * type, treeElem_t * value) {
 
-    ASSERT(message);
-    ASSERT(data);
-    
-    treeElem_t newData = strdup(message);
-    if (newData == NULL) return ERR_READ_DATA;
+    ASSERT(operBuffer);
+    ASSERT(value);
+    ASSERT(type);
 
-    *data = newData; // check NULL
+    enum NODE_TYPES newType = GetOperatorType(operBuffer);
+    treeElem_t newData = {};
+
+    switch (newType) {
+
+        case (NODE_CONST): {
+            constValue_t newValue = 0;
+            err_t getStat = GetConstValue(operBuffer, &newValue);
+            IS_STAT_OK(getStat);
+            newData.constVal = newValue;
+            break;
+        }
+
+        case (NODE_VAR): {
+            varValue_t newValue = 0;
+            err_t getStat = GetVarValue(operBuffer, &newValue);
+            IS_STAT_OK(getStat);
+            newData.varVal = newValue;
+            break;
+        }
+
+        case (NODE_OP): {
+            operValue_t newValue = OP_ADD;
+            err_t getStat = GetOperValue(operBuffer, &newValue);
+            IS_STAT_OK(getStat);
+            newData.opVal = newValue;
+            break;
+        }
+
+        default: return ERR_OP;
+    }
+
+    *value = newData;
+    *type = newType;
     return ERR_OK;
 }
-

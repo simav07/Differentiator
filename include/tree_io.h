@@ -13,8 +13,8 @@ err_t FillOrderDataBuffer(const char * filename, char ** buffer);
 
 err_t MakeTree(const char ** buffer, treeNode_t * parent, treeNode_t ** newTree);
 
-const char * FGetNodeData(const char * beginData, treeElem_t * data);
+const char * ReadBuffer(const char * beginData, enum NODE_TYPES * type, treeElem_t * data);
 
-err_t SetNodeData(const char * message, treeElem_t * data);
+err_t SetNodeData(const char * operBuffer, enum NODE_TYPES * type, treeElem_t * value);
 
 #endif
