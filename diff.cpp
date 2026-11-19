@@ -6,8 +6,7 @@ static treeElem_t MakeOperValue(operValue_t value);
 
 static struct treeNode_t * MakeDifNode(enum NODE_TYPES type, treeElem_t value,
                                       treeNode_t * left, treeNode_t * right);
-static err_t CalcOperationResult(enum NODE_OPER type, constValue_t leftResult,
-                                 constValue_t rightResult, constValue_t * result);
+
 
 // ARCHITECTURE
 /*

@@ -36,6 +36,15 @@ int main(int argc, char * argv[]) {
         return 1;
     }
 
+    binTree diffTree = {};
+    err_t diffStat   = TreeCtor(&diffTree);
+    IS_STAT_OK(diffStat);
+    treeNode_t * newDerivative = TakeDerivative(tree.ficPointer->left);
+    if (!newDerivative) return 1;
+    AttachLeft(diffTree.ficPointer, newDerivative);
+    constValue_t result = 0;
+    printf("Result: %lg\n", result);
+
     FILE * htmlStream = NULL;
     err_t htmlStat = PrepareHTML(&htmlStream);
     if (htmlStat != ERR_OK) {
@@ -44,6 +53,7 @@ int main(int argc, char * argv[]) {
     }
 
     err_t dumpStat = TreeDump(htmlStream, tree.ficPointer);
+    TreeDump(htmlStream, diffTree.ficPointer);
     if (dumpStat != ERR_OK) {
         PRINT_DEBUG("ERROR OF TREE DUMP\n");
         fclose(htmlStream);
