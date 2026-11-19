@@ -1,7 +1,12 @@
 #include "include/diff.h"
 
+// TODO: function that includes loading diff tree, calculating, logging,
+//       and printing result
+// TODO: array with values of variables (for x for example)
+// TODO: CopySubTree()
+
 static treeElem_t MakeConstValue(constValue_t value);
-// TODO: MakeVarValue
+// TODO: MakeVarValue()
 static treeElem_t MakeOperValue(operValue_t value);
 
 static err_t CalcOperationResult(enum NODE_OPER type, constValue_t leftResult,
@@ -99,7 +104,8 @@ err_t ComputeNode(const treeNode_t * node, constValue_t * result) {
         IS_STAT_OK(rightStat);
 
         constValue_t newResult = 0;
-        err_t calcStat = CalcOperationResult(node->value.opVal, leftResult, rightResult, &newResult);
+        err_t calcStat = CalcOperationResult(node->value.opVal, leftResult, 
+                                             rightResult, &newResult);
         IS_STAT_OK(calcStat);
         *result = newResult;
 
