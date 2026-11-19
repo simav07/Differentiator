@@ -1,5 +1,6 @@
 #include "include/diff.h"
-#include "report.h"
+#include "include/report.h"
+#include "include/log.h"
 
 // TODO: logging
 // TODO: function that includes loading diff tree, calculating, logging,
@@ -53,6 +54,14 @@ err_t StartDifferentiator(const char * database) {
         return ERR_RESTORE;
     }
 
+    // FILE * htmlStream = NULL;
+    err_t htmlStat = PrepareHTML(&logStream);
+    if (htmlStat != ERR_OK) {
+        // TreeDtor(&tree);
+        // TreeDtor(&diffTree);
+        return htmlStat;
+    }
+
     binTree diffTree = {};
     err_t diffStat   = TreeCtor(&diffTree);
     IS_STAT_OK(diffStat);
@@ -65,24 +74,17 @@ err_t StartDifferentiator(const char * database) {
     IS_STAT_OK(ComputeNode(diffTree.ficPointer->left, &result));
     printf("Result: %lg\n", result);
 
-    FILE * htmlStream = NULL;
-    err_t htmlStat = PrepareHTML(&htmlStream);
-    if (htmlStat != ERR_OK) {
-        TreeDtor(&tree);
-        TreeDtor(&diffTree);
-        return htmlStat;
-    }
 
-    err_t dumpStat = TreeDump(htmlStream, tree.ficPointer);
-    TreeDump(htmlStream, diffTree.ficPointer);
+    err_t dumpStat = TreeDump(logStream, tree.ficPointer);
+    TreeDump(logStream, diffTree.ficPointer);
     if (dumpStat != ERR_OK) {
         PRINT_DEBUG("ERROR OF TREE DUMP\n");
-        fclose(htmlStream);
+        fclose(logStream);
         TreeDtor(&tree);
         return dumpStat;
     }
 
-    int closeStat = fclose(htmlStream);
+    int closeStat = fclose(logStream);
 
     TreeDtor(&tree);
     if (closeStat != 0) return ERR_FILEWRITE;
@@ -105,6 +107,8 @@ struct treeNode_t * TakeDerivative(const treeNode_t * node /*, Report * report*/
 
     ASSERT(node);
 
+    HTML_MESSAGE(logStream, "The current subtree for differentiation:");
+    DIF_LOGGING(logStream, node);
     // REPORT -> ReportStep(report);
 
     switch (node->type) {
@@ -263,6 +267,9 @@ static struct treeNode_t * MakeDifNode( enum NODE_TYPES type,
         
     if (left)  left->parent  = newNode;
     if (right) right->parent = newNode;
+
+    HTML_MESSAGE(logStream, "The new differs node is:");
+    DIF_LOGGING(logStream, newNode);
     
     return newNode;
 }
@@ -279,19 +286,21 @@ err_t ReportOpen(Report * report,
     ASSERT(filename);
     ASSERT(graphFolder);
 
-    /*
-    
-    FILE * newStream = NULL;
-    err_t prepareStat = PrepareTex(&newStream, graphFolder);
-    IS_STAT_OK(prepareStat);
+    FILE * newStream = fopen(filename, "w");
+    if (newStream == NULL) return ERR_FILEOPEN;
 
-    report->stream = newStream;
-    report->step   = 0;
-    
-    */
+    if (fprintf(newStream, "\\documentclass{article}\n"
+                           "\\usepackage{amsmath}\n"
+                           "\\begin{document}\n") < 0) {
+        fclose(newStream);
+        return ERR_FILEWRITE;
+    }
+
+    report->stream      = newStream;
+    report->graphFolder = graphFolder;
+    report->step        = 0;
 
     return ERR_OK;
-
 }
 
 static void ReportStep(Report * report) {
@@ -307,12 +316,18 @@ static void ReportStep(Report * report) {
 
 err_t ReportClose(Report * report) {
 
-    /*
-    fclose(report->stream);
-    ? free(report->graphFolder);
-    ? free(report->filename);
-    */
+    ASSERT(report);
 
-    return ERR_OK;
+    if (report->stream == NULL) return ERR_OK;
 
+    err_t status = ERR_OK;
+    if (fprintf(report->stream, "\\end{document}\n") < 0) status = ERR_FILEWRITE;
+    if (fclose(report->stream) != 0)                      status = ERR_FILEWRITE;
+
+    report->stream = NULL;
+    report->graphFolder = NULL;
+    report->step = 0;
+
+    return status;
 }
+
