@@ -1,7 +1,5 @@
 #include "include/diff.h"
 
-#include <ctype.h>
-
 // ARCHITECTURE
 /*
     1. Read the formula.
@@ -13,121 +11,25 @@
     2. RestoreTree
     3. Prepare .tex
     3. TakeDerivative(tree->ficPointer->left);
-    4. 
+        a) CopySubTree()
+        b) ComputeNode()
+    4. Functions for differentiator: degree, trigonometric functions, logarithm, exponent
 */
 
+
+
+    
 // ---------------------------------------------------------------
 //  DLS
 // ---------------------------------------------------------------
-#define DIF_CONST(val) (MakeDifNode(NODE_CONST, MakeConstValue(val), NULL, NULL))
 
 #define DIF_DL (TakeDerivative(node->left))
 #define DIF_DR (TakeDerivative(node->right))
 
-enum NODE_TYPES GetOperatorType(const char * operBuffer) {
+#define DIF_CONST(val)        (MakeDifNode(NODE_CONST, MakeConstValue(val), NULL, NULL))
+#define DIF_ADD(left, right)  (MakeDifNode(NODE_OP,    MakeOperValue(OP_ADD), left, right))
 
-    ASSERT(operBuffer);
-
-    // FIXME: why functions like GetOperValue always start? what about const buffer?
-    // it is shit
-    operValue_t operValue = OP_ADD;
-    if (GetOperValue(operBuffer, &operValue) == ERR_OK) return NODE_OP;
-
-    varValue_t varValue = 0;
-    if (GetVarValue(operBuffer, &varValue) == ERR_OK) return NODE_VAR;
-
-    constValue_t constValue = 0;
-    if (GetConstValue(operBuffer, &constValue) == ERR_OK) return NODE_CONST;
-
-    return NODE_NONE;
-}
-
-err_t GetConstValue(const char * operBuffer, constValue_t * newValue) {
-
-    ASSERT(operBuffer);
-    ASSERT(newValue);
-
-    constValue_t value = 0;
-    int offset = 0;
-    int count = sscanf(operBuffer, CONST_TYPE "%n", &value, &offset);
-    if (count != 1 || operBuffer[offset] != '\0') return ERR_GET_CONST;
-
-    *newValue = value;
-
-    return ERR_OK;
-}
-
-err_t GetVarValue(const char * operBuffer, varValue_t * newValue) {
-
-    ASSERT(operBuffer);
-    ASSERT(newValue);
-
-    if (strlen(operBuffer) != 1 || !isalpha(*operBuffer)) return ERR_INPUT;
-
-    char value = '\0';
-    int count = sscanf(operBuffer, VAR_TYPE, &value);
-    if (count != 1) return ERR_INPUT;
-
-    *newValue = (unsigned char)value;
-
-    return ERR_OK;
-}
-
-#define CASE_OPERATION(symbol, enumValue) case symbol: \
-                                            *newValue = enumValue; \
-                                            break;
-
-err_t GetOperValue(const char * operBuffer, operValue_t * newValue) {
-
-    ASSERT(operBuffer);
-    ASSERT(newValue);
-
-    if (strlen(operBuffer) != 1) return ERR_GET_OP;
-
-    int operation = (unsigned char)*operBuffer;
-
-    switch (operation) {
-
-        CASE_OPERATION('*', OP_MUL);
-        CASE_OPERATION('+', OP_ADD);
-        CASE_OPERATION('-', OP_SUB);
-
-        default: return ERR_GET_OP;
-    }
-
-    return ERR_OK;
-}
-
-/*
-
-static union NodeValue MakeConstValue(constValue_t value) {
-
-    union NodeValue newValue = {};
-    newValue.constVal = value;
-    return newValue;
-}
-
-static struct treeNode_t * MakeDifNode(enum NODE_TYPES type,
-                                      union NodeValue value,
-                                      treeNode_t * left,
-                                      treeNode_t * right) {
-
-    treeNode_t * newNode = MakeNode(type, value);
-    if (!newNode) return NULL;
-
-    newNode->type   = type;
-    newNode->value  = value;
-    newNode->left   = left;
-    newNode->right  = right;
-    newNode->parent = NULL;
-
-    if (left)  left->parent  = newNode;
-    if (right) right->parent = newNode;
-
-    return newNode;
-}
-
-static struct treeNode_t * TakeDerivative(const treeNode_t * node) {
+struct treeNode_t * TakeDerivative(const treeNode_t * node) {
 
     ASSERT(node);
 
@@ -136,23 +38,86 @@ static struct treeNode_t * TakeDerivative(const treeNode_t * node) {
         case (NODE_CONST): return DIF_CONST(0);
         case (NODE_VAR):   return DIF_CONST(1);
 
-        case (NODE_OP):
+        case (NODE_OP): {
             switch (node->value.opVal) {
             
-                case (OP_ADD): break; // TODO: derivative of addition
+                case (OP_ADD): return DIF_ADD(DIF_DL, DIF_DR);
+
                 default: break;
-            
             }
+
             break;
+        }
 
         default: break;
-
     }
 
     return NULL;
 }
 
-*/
+static err_t ComputeNode(const treeNode_t * node, constValue_t * result) {
+
+    ASSERT(node);
+    ASSERT(result);
+
+    err_t verifyStat = NodeVerify(node);
+    IS_STAT_OK(verifyStat);
+
+    treeNode_t * left  = node->left;
+    treeNode_t * right = node->right;
+
+    if (node->type == NODE_CONST) {
+        *result = node->value.constVal;
+        return ERR_OK;
+    }
+
+    if (node->type == NODE_VAR) {
+        // GetVariableValue();
+        return ERR_OK;
+    }
+
+    if (node->type == NODE_OP) {
+
+        // if (node->left && node->right)
+        constValue_t leftResult = 0;
+        err_t leftStat = ComputeNode(left, &leftResult);
+        IS_STAT_OK(leftStat);
+
+        constValue_t rightResult = 0;
+        err_t rightStat = ComputeNode(right, &rightResult);
+        IS_STAT_OK(rightStat);
+
+        constValue_t newResult = 0;
+        err_t calcStat = CalcOperationResult(node->value.opVal, leftResult, rightResult, &newResult);
+        IS_STAT_OK(calcStat);
+        *result = newResult;
+
+        return ERR_OK;
+    }
+
+    return ERR_COMPUTE;
+}
+
+static err_t CalcOperationResult(enum NODE_OPER type,
+                                 constValue_t leftResult,
+                                 constValue_t rightResult,
+                                 constValue_t * result) {
+
+    ASSERT(result);
+
+    switch (type) {
+
+        case (OP_ADD): *result = leftResult + rightResult;
+
+        case (OP_SUB): *result = leftResult - rightResult;
+
+        case (OP_MUL): *result = leftResult * rightResult;
+
+        case (OP_DIV): *result = leftResult / rightResult;
+        
+        default: break;
+    }
+}
 
 err_t ArgvParser(int argc, char * argv[], const char ** readFrom, const char ** writeTo) {
 
@@ -182,4 +147,36 @@ err_t ArgvParser(int argc, char * argv[], const char ** readFrom, const char ** 
     if (optind != argc || !*readFrom || !**readFrom || !**writeTo) return ERR_INPUT;
 
     return ERR_OK;
+}
+
+static treeElem_t MakeConstValue(constValue_t value) {
+    
+    treeElem_t newValue = {};
+    newValue.constVal = value;
+    return newValue;
+}
+
+static treeElem_t MakeOperValue(operValue_t value) {
+
+    treeElem_t newValue = {};
+    newValue.opVal = value;
+    return newValue;
+}
+
+static struct treeNode_t * MakeDifNode( enum NODE_TYPES type,
+                                        treeElem_t value,
+                                        treeNode_t * left,
+                                        treeNode_t * right ) {
+
+    treeNode_t * newNode = MakeNode(type, value);
+    if (!newNode) return NULL;
+        
+    newNode->left   = left;
+    newNode->right  = right;
+    newNode->parent = NULL;
+        
+    if (left)  left->parent  = newNode;
+    if (right) right->parent = newNode;
+    
+    return newNode;
 }

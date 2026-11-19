@@ -7,7 +7,7 @@ static err_t GetConstValue(const char * operBuffer, constValue_t * newValue);
 static err_t GetVarValue(const char * operBuffer, varValue_t * newValue);
 static err_t GetOperValue(const char * operBuffer, operValue_t * newValue);
 
-void PrintTree(FILE * stream, const treeNode_t * node) {
+void PrintTreePrefix(FILE * stream, const treeNode_t * node) {
 
     ASSERT(stream);
     ASSERT(node);
@@ -15,10 +15,29 @@ void PrintTree(FILE * stream, const treeNode_t * node) {
     fprintf(stream, "(");
     PrintNodeValue(stream, node);
 
-    if (node->left) PrintTree(stream, node->left);
+    if (node->left) PrintTreePrefix(stream, node->left);
     else            fprintf(stream, NULL_CHILD);
     
-    if (node->right) PrintTree(stream, node->right);
+    if (node->right) PrintTreePrefix(stream, node->right);
+    else             fprintf(stream, NULL_CHILD);
+
+    fprintf(stream, ")");
+
+}
+
+void PrintTreeInfix(FILE * stream, const treeNode_t * node) {
+
+    ASSERT(stream);
+    ASSERT(node);
+
+    fprintf(stream, "(");
+    
+    if (node->left) PrintTreePrefix(stream, node->left);
+    else            fprintf(stream, NULL_CHILD);
+    
+    PrintNodeValue(stream, node);
+
+    if (node->right) PrintTreePrefix(stream, node->right);
     else             fprintf(stream, NULL_CHILD);
 
     fprintf(stream, ")");
@@ -269,6 +288,7 @@ static err_t GetOperValue(const char * operBuffer, operValue_t * newValue) {
         CASE_OPERATION('*', OP_MUL);
         CASE_OPERATION('+', OP_ADD);
         CASE_OPERATION('-', OP_SUB);
+        CASE_OPERATION('/', OP_DIV);
 
         default: return ERR_GET_OP;
     }

@@ -5,7 +5,8 @@
 
 #define LEN_LIMIT "127"
 
-void PrintTree(FILE * stream, const treeNode_t * node);
+void PrintTreePrefix(FILE * stream, const treeNode_t * node);
+void PrintTreeInfix(FILE * stream, const treeNode_t * node);
 
 err_t RestoreTree(const char * filename, binTree * tree);
 

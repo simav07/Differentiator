@@ -5,8 +5,17 @@
 #include "tree_io.h"
 #include "tree_dump.h"
 #include "file_io.h"
-
 #include <getopt.h>
+
+typedef err_t (* operationFunc)(constValue_t left,
+                                constValue_t right,
+                                constValue_t * result);
+
+struct OperationInfo {
+    const char * symbol;
+    uint8_t nAgs;
+    operationFunc operation;
+};
 
 // ---------------------------------------------------------------
 // Functions

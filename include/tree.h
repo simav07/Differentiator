@@ -26,9 +26,14 @@ enum NODE_TYPES {
 };
 
 enum NODE_OPER {
+    OP_LN,
+
     OP_ADD,
     OP_SUB,
     OP_MUL,
+    OP_DIV,
+
+    OP_COUNT,
 };
 
 typedef double         constValue_t;
