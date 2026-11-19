@@ -6,13 +6,28 @@ static err_t CalcMul(constValue_t left, constValue_t right, constValue_t * resul
 static err_t CalcDiv(constValue_t left, constValue_t right, constValue_t * result);
 static err_t CalcLn(constValue_t left, constValue_t right, constValue_t * result);
 
+
+const char * const OP_COMMENTS[OP_COUNT] = {
+    "Давайте продифференцируем простенькое выражение логарифма. ",
+
+    "Взятие производной суммы - крайне тривиальная задача в дифференцировании, "
+    "не будем на ней долго останавливаться. ",
+    
+    "Вычитание вообще можно заменить сложением, поэтому все понятно. ",
+
+    "Умножение крайне интересная операция, воспользуемся правилом Лейбница. ",
+
+    "Производную частного знает каждый уважающий себя выпускник старшей школы. "
+    "Посчитаем отдельно чему равна производная числителя, знаменателя, подставим в формулу. ",
+};
+
 static const struct OperationInfo OPERATIONS[OP_COUNT] = {
 
-    {.symbol = "ln", .nArgs = 1, .operation = CalcLn},
-    {.symbol = "+",  .nArgs = 2, .operation = CalcAdd},
-    {.symbol = "-",  .nArgs = 2, .operation = CalcSub},
-    {.symbol = "*",  .nArgs = 2, .operation = CalcMul},
-    {.symbol = "/",  .nArgs = 2, .operation = CalcDiv},
+    {.symbol = "ln", .nArgs = 1, .operation = CalcLn,  .comment = OP_COMMENTS[OP_LN]},
+    {.symbol = "+",  .nArgs = 2, .operation = CalcAdd, .comment = OP_COMMENTS[OP_ADD]},
+    {.symbol = "-",  .nArgs = 2, .operation = CalcSub, .comment = OP_COMMENTS[OP_SUB]},
+    {.symbol = "*",  .nArgs = 2, .operation = CalcMul, .comment = OP_COMMENTS[OP_MUL]},
+    {.symbol = "/",  .nArgs = 2, .operation = CalcDiv, .comment = OP_COMMENTS[OP_DIV]},
 
 };
 

@@ -1,5 +1,6 @@
 #include "include/tree_io.h"
 #include "include/file_io.h"
+#include "include/operations.h"
 #include <ctype.h>
 
 static enum NODE_TYPES GetOperatorType(const char * operBuffer);
@@ -270,28 +271,18 @@ static err_t GetVarValue(const char * operBuffer, varValue_t * newValue) {
     return ERR_OK;
 }
 
-#define CASE_OPERATION(symbol, enumValue) case symbol: \
-                                            *newValue = enumValue; \
-                                            break;
-
 static err_t GetOperValue(const char * operBuffer, operValue_t * newValue) {
 
     ASSERT(operBuffer);
     ASSERT(newValue);
 
-    if (strlen(operBuffer) != 1) return ERR_GET_OP;
-
-    int operation = (unsigned char)*operBuffer;
-
-    switch (operation) {
-
-        CASE_OPERATION('*', OP_MUL);
-        CASE_OPERATION('+', OP_ADD);
-        CASE_OPERATION('-', OP_SUB);
-        CASE_OPERATION('/', OP_DIV);
-
-        default: return ERR_GET_OP;
+    for (int i = 0; i < OP_COUNT; i++) {
+        const OperationInfo * oper = GetOperationInfo((enum NODE_OPER)i);
+        if (oper && strcmp(operBuffer, oper->symbol) == 0) {
+            *newValue = (enum NODE_OPER)i;
+            return ERR_OK;
+        }
     }
 
-    return ERR_OK;
+    return ERR_GET_OP;
 }

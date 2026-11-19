@@ -13,6 +13,7 @@ struct OperationInfo {
     const char * symbol;
     uint8_t nArgs;
     operationFunc operation;
+    const char * comment;
 };
 
 const struct OperationInfo * GetOperationInfo(enum NODE_OPER operNum);

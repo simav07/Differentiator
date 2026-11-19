@@ -1,4 +1,5 @@
 #include "include/tree.h"
+#include "include/operations.h"
 
 err_t NodeVerify(const treeNode_t * node) {
 
@@ -9,8 +10,7 @@ err_t NodeVerify(const treeNode_t * node) {
 
     if (node->type != NODE_CONST && node->type != NODE_VAR &&
         node->type != NODE_OP && node->type != NODE_NONE) return ERR_SET_DATA;
-    if (node->type == NODE_OP && node->value.opVal != OP_ADD &&
-        node->value.opVal != OP_SUB && node->value.opVal != OP_MUL) return ERR_OP;
+    if (node->type == NODE_OP && !GetOperationInfo(node->value.opVal)) return ERR_OP;
 
     if (left == right && left != NULL)      return ERR_CHILDS;
     if (node->isFictitious && 
@@ -36,6 +36,12 @@ static err_t VerifySubTree(const treeNode_t * node) {
     // Check parent links before descending: a cycle or shared child breaks them.
     err_t verifyStat = NodeVerify(node);
     IS_STAT_OK(verifyStat);
+
+    if (node->type == NODE_OP) {
+        const OperationInfo * oper = GetOperationInfo(node->value.opVal);
+        if (oper->nArgs != (node->left != NULL) + (node->right != NULL)) return ERR_CHILDS;
+        if (oper->nArgs == 1 && node->left == NULL) return ERR_CHILDS;
+    } else if (node->left || node->right) return ERR_CHILDS;
 
     err_t leftStat = VerifySubTree(node->left);
     IS_STAT_OK(leftStat);
@@ -264,15 +270,11 @@ void PrintNodeValue(FILE * stream, const treeNode_t * node) {
 
         case (NODE_CONST): fprintf(stream, "%.17g", node->value.constVal); break;
         case (NODE_VAR):   fprintf(stream, VAR_TYPE, node->value.varVal); break;
-        case (NODE_OP):
-            switch (node->value.opVal) {
-
-                case (OP_ADD): fprintf(stream, "+"); break;
-                case (OP_SUB): fprintf(stream, "-"); break;
-                case (OP_MUL): fprintf(stream, "*"); break;
-                default:       fprintf(stream, "INVALID_OP"); break;
-            }
+        case (NODE_OP): {
+            const OperationInfo * oper = GetOperationInfo(node->value.opVal);
+            fprintf(stream, "%s", oper ? oper->symbol : "INVALID_OP");
             break;
+        }
 
         case (NODE_NONE): fprintf(stream, "NONE"); break;
         default:          fprintf(stream, "INVALID_TYPE"); break;

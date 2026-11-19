@@ -11,6 +11,8 @@
 static FILE * reportStream = NULL;
 static FILE * logStream    = NULL;
 
+const char * DEFAULT_OUTPUT = "report.tex";
+
 static treeElem_t MakeConstValue(constValue_t value);
 // TODO: MakeVarValue()
 static treeElem_t MakeOperValue(operValue_t value);
@@ -21,7 +23,8 @@ static err_t CalcOperationResult(enum NODE_OPER type, constValue_t leftResult,
 static struct treeNode_t * MakeDifNode(enum NODE_TYPES type, treeElem_t value,
                                       treeNode_t * left, treeNode_t * right);
 
-static void ReportStep(Report * report);
+static void ReportStep(const treeNode_t * node);
+static void PrintDescription(FILE * reportStream, const treeNode_t * node);
 
 // ARCHITECTURE
 /*
@@ -39,7 +42,7 @@ static void ReportStep(Report * report);
     4. Functions for differentiator: degree, trigonometric functions, logarithm, exponent
 */
 
-err_t StartDifferentiator(const char * database) {
+err_t StartDifferentiator(const char * database, const char * reportFile) {
 
     ASSERT(database);
 
@@ -62,6 +65,9 @@ err_t StartDifferentiator(const char * database) {
         return htmlStat;
     }
 
+    err_t reportStat = ReportOpen(&reportStream, (reportFile == NULL) ? DEFAULT_OUTPUT : reportFile);
+    IS_STAT_OK(reportStat);
+
     binTree diffTree = {};
     err_t diffStat   = TreeCtor(&diffTree);
     IS_STAT_OK(diffStat);
@@ -74,20 +80,23 @@ err_t StartDifferentiator(const char * database) {
     IS_STAT_OK(ComputeNode(diffTree.ficPointer->left, &result));
     printf("Result: %lg\n", result);
 
-
-    err_t dumpStat = TreeDump(logStream, tree.ficPointer);
+    // err_t dumpStat = TreeDump(logStream, tree.ficPointer);
     TreeDump(logStream, diffTree.ficPointer);
-    if (dumpStat != ERR_OK) {
-        PRINT_DEBUG("ERROR OF TREE DUMP\n");
-        fclose(logStream);
-        TreeDtor(&tree);
-        return dumpStat;
-    }
+    // if (dumpStat != ERR_OK) {
+    //     PRINT_DEBUG("ERROR OF TREE DUMP\n");
+    //     fclose(logStream);
+    //     TreeDtor(&tree);
+    //     return dumpStat;
+    // }
 
-    int closeStat = fclose(logStream);
+    // TODO: compile pdf report
+    // system("pdflatex -interaction=nonstopmode -halt-on-error %s", reportFile);
 
+    err_t closeStat = ReportClose(reportStream);
+    IS_STAT_OK(closeStat);
+
+    fclose(logStream);
     TreeDtor(&tree);
-    if (closeStat != 0) return ERR_FILEWRITE;
 
     return ERR_OK;
 }
@@ -103,13 +112,13 @@ err_t StartDifferentiator(const char * database) {
 #define DIF_CONST(val)        (MakeDifNode(NODE_CONST, MakeConstValue(val), NULL, NULL))
 #define DIF_ADD(left, right)  (MakeDifNode(NODE_OP,    MakeOperValue(OP_ADD), left, right))
 
-struct treeNode_t * TakeDerivative(const treeNode_t * node /*, Report * report*/) {
+struct treeNode_t * TakeDerivative(const treeNode_t * node) {
 
     ASSERT(node);
 
     HTML_MESSAGE(logStream, "The current subtree for differentiation:");
     DIF_LOGGING(logStream, node);
-    // REPORT -> ReportStep(report);
+    ReportStep(node);
 
     switch (node->type) {
     
@@ -194,19 +203,6 @@ static err_t CalcOperationResult(enum NODE_OPER type,
     *result = newResult;
 
     return ERR_OK;
-    /*
-    switch (type) {
-
-        case (OP_ADD): *result = leftResult + rightResult;
-
-        case (OP_SUB): *result = leftResult - rightResult;
-
-        case (OP_MUL): *result = leftResult * rightResult;
-
-        case (OP_DIV): *result = leftResult / rightResult;
-        
-        default: break;
-    } */
 }
 
 err_t ArgvParser(int argc, char * argv[], const char ** readFrom, const char ** writeTo) {
@@ -233,8 +229,8 @@ err_t ArgvParser(int argc, char * argv[], const char ** readFrom, const char ** 
         }
     }
 
-    if (!*writeTo) *writeTo = *readFrom;
-    if (optind != argc || !*readFrom || !**readFrom || !**writeTo) return ERR_INPUT;
+    if (!*writeTo) *writeTo = NULL;
+    if (optind != argc || !*readFrom || !**readFrom) return ERR_INPUT;
 
     return ERR_OK;
 }
@@ -278,55 +274,67 @@ static struct treeNode_t * MakeDifNode( enum NODE_TYPES type,
 // Report
 // --------------------------------------------
 
-err_t ReportOpen(Report * report,
-                 const char * filename,
-                 const char * graphFolder) {
+err_t ReportOpen(FILE ** reportStream,
+                 const char * filename) {
 
-    ASSERT(report);
+    ASSERT(reportStream);
     ASSERT(filename);
-    ASSERT(graphFolder);
 
     FILE * newStream = fopen(filename, "w");
     if (newStream == NULL) return ERR_FILEOPEN;
 
     if (fprintf(newStream, "\\documentclass{article}\n"
+                           "\\usepackage[utf8]{inputenc}\n"
+                           "\\usepackage[T2A]{fontenc}\n"
+                           "\\usepackage[russian]{babel}\n"
                            "\\usepackage{amsmath}\n"
                            "\\begin{document}\n") < 0) {
         fclose(newStream);
         return ERR_FILEWRITE;
     }
 
-    report->stream      = newStream;
-    report->graphFolder = graphFolder;
-    report->step        = 0;
+    *reportStream = newStream;
 
     return ERR_OK;
 }
 
-static void ReportStep(Report * report) {
+static void ReportStep(const treeNode_t * node) {
 
-    ASSERT(report);
+    ASSERT(node);
 
-    if (report->step == 0) {
-        // PrintDescription("Hello");
+    static size_t step = 0;
+    step++;
+
+    PrintDescription(reportStream, node);
+    // WriteFormula(reportStream, node);
+}
+
+static void PrintDescription(FILE * reportStream, const treeNode_t * node) {
+
+    ASSERT(reportStream);
+    ASSERT(node);
+
+    enum NODE_TYPES type = node->type;
+    treeElem_t value     = node->value;
+    if (type != NODE_OP) return;
+
+    const OperationInfo * operInfo = GetOperationInfo(value.opVal);
+    if (!operInfo) {
+        fprintf(reportStream, "Хз что за операция\n");
         return;
     }
+    
+    fprintf(reportStream, "%s", operInfo->comment);
 
 }
 
-err_t ReportClose(Report * report) {
+err_t ReportClose(FILE * reportStream) {
 
-    ASSERT(report);
-
-    if (report->stream == NULL) return ERR_OK;
+    if (!reportStream) return ERR_OK;
 
     err_t status = ERR_OK;
-    if (fprintf(report->stream, "\\end{document}\n") < 0) status = ERR_FILEWRITE;
-    if (fclose(report->stream) != 0)                      status = ERR_FILEWRITE;
-
-    report->stream = NULL;
-    report->graphFolder = NULL;
-    report->step = 0;
+    if (fprintf(reportStream, "\\end{document}\n") < 0) status = ERR_FILEWRITE;
+    if (fclose(reportStream) != 0)                      status = ERR_FILEWRITE;
 
     return status;
 }

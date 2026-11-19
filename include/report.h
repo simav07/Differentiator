@@ -10,10 +10,9 @@ struct Report {
     size_t step;    
 };
 
-err_t ReportOpen(Report * report,
-                 const char * filename,
-                 const char * graphFolder);
+err_t ReportOpen(FILE ** reportStream,
+                 const char * filename);
 
-err_t ReportClose(Report * report);
+err_t ReportClose(FILE * reportStream);
 
 #endif

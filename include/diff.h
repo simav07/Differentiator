@@ -12,7 +12,7 @@
 // Functions
 // ---------------------------------------------------------------
 
-err_t StartDifferentiator(const char * database);
+err_t StartDifferentiator(const char * database, const char * reportFile);
 
 struct treeNode_t * TakeDerivative(const treeNode_t * node);
 

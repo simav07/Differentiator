@@ -25,7 +25,7 @@ int main(int argc, char * argv[]) {
         return argvStat;
     }
 
-    err_t diffStat = StartDifferentiator(readFrom);
+    err_t diffStat = StartDifferentiator(readFrom, writeTo);
     if (diffStat != ERR_OK) {
         printf(RED "Error of getting a derivative...\n" RESET);
         PRINT_DEBUG(YELLOW "Error code: %d\n" RESET, diffStat);
