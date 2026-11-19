@@ -4,6 +4,9 @@ static treeElem_t MakeConstValue(constValue_t value);
 // TODO: MakeVarValue
 static treeElem_t MakeOperValue(operValue_t value);
 
+static err_t CalcOperationResult(enum NODE_OPER type, constValue_t leftResult,
+                                 constValue_t rightResult, constValue_t * result);
+
 static struct treeNode_t * MakeDifNode(enum NODE_TYPES type, treeElem_t value,
                                       treeNode_t * left, treeNode_t * right);
 
@@ -63,7 +66,7 @@ struct treeNode_t * TakeDerivative(const treeNode_t * node) {
     return NULL;
 }
 
-static err_t ComputeNode(const treeNode_t * node, constValue_t * result) {
+err_t ComputeNode(const treeNode_t * node, constValue_t * result) {
 
     ASSERT(node);
     ASSERT(result);

@@ -13,8 +13,8 @@
 // ---------------------------------------------------------------
 
 struct treeNode_t * TakeDerivative(const treeNode_t * node);
-err_t CalcOperationResult(enum NODE_OPER type, constValue_t leftResult,
-                                 constValue_t rightResult, constValue_t * result);
+
+err_t ComputeNode(const treeNode_t * node, constValue_t * result);
 
 err_t ArgvParser(int argc, char * argv[], const char ** readFrom, const char ** writeTo);
 

@@ -39,10 +39,13 @@ int main(int argc, char * argv[]) {
     binTree diffTree = {};
     err_t diffStat   = TreeCtor(&diffTree);
     IS_STAT_OK(diffStat);
+
     treeNode_t * newDerivative = TakeDerivative(tree.ficPointer->left);
     if (!newDerivative) return 1;
     AttachLeft(diffTree.ficPointer, newDerivative);
+    
     constValue_t result = 0;
+    IS_STAT_OK(ComputeNode(diffTree.ficPointer->left, &result));
     printf("Result: %lg\n", result);
 
     FILE * htmlStream = NULL;
