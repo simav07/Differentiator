@@ -1,5 +1,14 @@
 #include "include/diff.h"
 
+static treeElem_t MakeConstValue(constValue_t value);
+// TODO: MakeVarValue
+static treeElem_t MakeOperValue(operValue_t value);
+
+static struct treeNode_t * MakeDifNode(enum NODE_TYPES type, treeElem_t value,
+                                      treeNode_t * left, treeNode_t * right);
+static err_t CalcOperationResult(enum NODE_OPER type, constValue_t leftResult,
+                                 constValue_t rightResult, constValue_t * result);
+
 // ARCHITECTURE
 /*
     1. Read the formula.
@@ -72,7 +81,7 @@ static err_t ComputeNode(const treeNode_t * node, constValue_t * result) {
     }
 
     if (node->type == NODE_VAR) {
-        // GetVariableValue();
+        // TODO: GetVariableValue();
         return ERR_OK;
     }
 
@@ -105,6 +114,17 @@ static err_t CalcOperationResult(enum NODE_OPER type,
 
     ASSERT(result);
 
+    const OperationInfo * oper = GetOperationInfo(type);
+    if (oper == NULL || oper->nArgs != 2 || oper->operation == NULL) return ERR_GET_OP;
+
+    constValue_t newResult = 0;
+    err_t calcStat = oper->operation(leftResult, rightResult, &newResult);
+    IS_STAT_OK(calcStat);
+
+    *result = newResult;
+
+    return ERR_OK;
+    /*
     switch (type) {
 
         case (OP_ADD): *result = leftResult + rightResult;
@@ -116,7 +136,7 @@ static err_t CalcOperationResult(enum NODE_OPER type,
         case (OP_DIV): *result = leftResult / rightResult;
         
         default: break;
-    }
+    } */
 }
 
 err_t ArgvParser(int argc, char * argv[], const char ** readFrom, const char ** writeTo) {

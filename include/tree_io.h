@@ -2,6 +2,7 @@
 #define TREE_IO
 
 #include "tree.h"
+#include "errors.h"
 
 #define LEN_LIMIT "127"
 

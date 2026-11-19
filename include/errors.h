@@ -1,6 +1,8 @@
 #ifndef ERRORS
 #define ERRORS
 
+typedef int err_t;
+
 enum ERRORS {
 
     ERR_OK     = 100,

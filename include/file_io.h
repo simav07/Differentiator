@@ -1,6 +1,5 @@
 #ifndef IO
 #define IO
-typedef int err_t;
 
 #include <stdio.h>
 #include <stdint.h>
@@ -10,6 +9,7 @@ typedef int err_t;
 #include <sys/stat.h>
 
 #include "colors.h"
+#include "errors.h"
 
 struct StringInfo {
     char * index;
