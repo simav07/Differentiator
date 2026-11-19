@@ -12,6 +12,8 @@
 // Functions
 // ---------------------------------------------------------------
 
+err_t StartDifferentiator(const char * database);
+
 struct treeNode_t * TakeDerivative(const treeNode_t * node);
 
 err_t ComputeNode(const treeNode_t * node, constValue_t * result);

@@ -1,9 +1,14 @@
 #include "include/diff.h"
+#include "report.h"
 
+// TODO: logging
 // TODO: function that includes loading diff tree, calculating, logging,
 //       and printing result
 // TODO: array with values of variables (for x for example)
 // TODO: CopySubTree()
+
+static FILE * reportStream = NULL;
+static FILE * logStream    = NULL;
 
 static treeElem_t MakeConstValue(constValue_t value);
 // TODO: MakeVarValue()
@@ -15,6 +20,7 @@ static err_t CalcOperationResult(enum NODE_OPER type, constValue_t leftResult,
 static struct treeNode_t * MakeDifNode(enum NODE_TYPES type, treeElem_t value,
                                       treeNode_t * left, treeNode_t * right);
 
+static void ReportStep(Report * report);
 
 // ARCHITECTURE
 /*
@@ -32,7 +38,57 @@ static struct treeNode_t * MakeDifNode(enum NODE_TYPES type, treeElem_t value,
     4. Functions for differentiator: degree, trigonometric functions, logarithm, exponent
 */
 
+err_t StartDifferentiator(const char * database) {
 
+    ASSERT(database);
+
+    binTree tree = {};
+    err_t ctorStat  = TreeCtor(&tree);
+    IS_STAT_OK(ctorStat);
+
+    err_t restoreStat = RestoreTree(database, &tree);
+    if (restoreStat != ERR_OK) {
+        PRINT_DEBUG("ERROR OF RESTORE\n");
+        TreeDtor(&tree);
+        return ERR_RESTORE;
+    }
+
+    binTree diffTree = {};
+    err_t diffStat   = TreeCtor(&diffTree);
+    IS_STAT_OK(diffStat);
+
+    treeNode_t * newDerivative = TakeDerivative(tree.ficPointer->left);
+    if (!newDerivative) return ERR_DERIVATIVE;
+    IS_STAT_OK(AttachLeft(diffTree.ficPointer, newDerivative));
+    
+    constValue_t result = 0;
+    IS_STAT_OK(ComputeNode(diffTree.ficPointer->left, &result));
+    printf("Result: %lg\n", result);
+
+    FILE * htmlStream = NULL;
+    err_t htmlStat = PrepareHTML(&htmlStream);
+    if (htmlStat != ERR_OK) {
+        TreeDtor(&tree);
+        TreeDtor(&diffTree);
+        return htmlStat;
+    }
+
+    err_t dumpStat = TreeDump(htmlStream, tree.ficPointer);
+    TreeDump(htmlStream, diffTree.ficPointer);
+    if (dumpStat != ERR_OK) {
+        PRINT_DEBUG("ERROR OF TREE DUMP\n");
+        fclose(htmlStream);
+        TreeDtor(&tree);
+        return dumpStat;
+    }
+
+    int closeStat = fclose(htmlStream);
+
+    TreeDtor(&tree);
+    if (closeStat != 0) return ERR_FILEWRITE;
+
+    return ERR_OK;
+}
 
     
 // ---------------------------------------------------------------
@@ -45,9 +101,11 @@ static struct treeNode_t * MakeDifNode(enum NODE_TYPES type, treeElem_t value,
 #define DIF_CONST(val)        (MakeDifNode(NODE_CONST, MakeConstValue(val), NULL, NULL))
 #define DIF_ADD(left, right)  (MakeDifNode(NODE_OP,    MakeOperValue(OP_ADD), left, right))
 
-struct treeNode_t * TakeDerivative(const treeNode_t * node) {
+struct treeNode_t * TakeDerivative(const treeNode_t * node /*, Report * report*/) {
 
     ASSERT(node);
+
+    // REPORT -> ReportStep(report);
 
     switch (node->type) {
     
@@ -207,4 +265,54 @@ static struct treeNode_t * MakeDifNode( enum NODE_TYPES type,
     if (right) right->parent = newNode;
     
     return newNode;
+}
+
+// --------------------------------------------
+// Report
+// --------------------------------------------
+
+err_t ReportOpen(Report * report,
+                 const char * filename,
+                 const char * graphFolder) {
+
+    ASSERT(report);
+    ASSERT(filename);
+    ASSERT(graphFolder);
+
+    /*
+    
+    FILE * newStream = NULL;
+    err_t prepareStat = PrepareTex(&newStream, graphFolder);
+    IS_STAT_OK(prepareStat);
+
+    report->stream = newStream;
+    report->step   = 0;
+    
+    */
+
+    return ERR_OK;
+
+}
+
+static void ReportStep(Report * report) {
+
+    ASSERT(report);
+
+    if (report->step == 0) {
+        // PrintDescription("Hello");
+        return;
+    }
+
+}
+
+err_t ReportClose(Report * report) {
+
+    /*
+    fclose(report->stream);
+    ? free(report->graphFolder);
+    ? free(report->filename);
+    */
+
+    return ERR_OK;
+
 }

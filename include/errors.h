@@ -37,6 +37,7 @@ enum ERRORS {
     ERR_GET_CONST,
     ERR_GET_OP,
     ERR_COMPUTE,
+    ERR_DERIVATIVE,
 
     END,
     CONTINUE,
