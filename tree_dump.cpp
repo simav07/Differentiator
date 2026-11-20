@@ -144,7 +144,6 @@ static err_t GetPicturePath(const char * folder, const char * name, char * path,
     return ERR_OK;
 }
 
-// FIXME: refact dump
 err_t TreeDump(FILE * stream, const treeNode_t * node) {
 
     ASSERT(stream);

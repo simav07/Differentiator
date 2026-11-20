@@ -14,7 +14,7 @@ static FILE * logStream    = NULL;
 const char * DEFAULT_OUTPUT = "report.tex";
 
 static treeElem_t MakeConstValue(constValue_t value);
-// TODO: MakeVarValue()
+static treeElem_t MakeVariableValue(varValue_t value);
 static treeElem_t MakeOperValue(operValue_t value);
 
 static err_t CalcOperationResult(enum NODE_OPER type, constValue_t leftResult,
@@ -45,6 +45,10 @@ static void PrintDescription(FILE * reportStream, const treeNode_t * node);
 err_t StartDifferentiator(const char * database, const char * reportFile) {
 
     ASSERT(database);
+    // ReportFile may be NULL
+
+    // TODO: TXLib nightmare
+    // TODO: --deepseek, tokens, one time password, ограничить глубину поиска
 
     binTree tree = {};
     err_t ctorStat  = TreeCtor(&tree);
@@ -57,11 +61,9 @@ err_t StartDifferentiator(const char * database, const char * reportFile) {
         return ERR_RESTORE;
     }
 
-    // FILE * htmlStream = NULL;
     err_t htmlStat = PrepareHTML(&logStream);
     if (htmlStat != ERR_OK) {
-        // TreeDtor(&tree);
-        // TreeDtor(&diffTree);
+        TreeDtor(&tree);
         return htmlStat;
     }
 
@@ -81,13 +83,8 @@ err_t StartDifferentiator(const char * database, const char * reportFile) {
     printf("Result: %lg\n", result);
 
     // err_t dumpStat = TreeDump(logStream, tree.ficPointer);
-    TreeDump(logStream, diffTree.ficPointer);
-    // if (dumpStat != ERR_OK) {
-    //     PRINT_DEBUG("ERROR OF TREE DUMP\n");
-    //     fclose(logStream);
-    //     TreeDtor(&tree);
-    //     return dumpStat;
-    // }
+
+    TreeDump(logStream, diffTree.ficPointer); // TODO: huinya
 
     // TODO: compile pdf report
     // system("pdflatex -interaction=nonstopmode -halt-on-error %s", reportFile);
@@ -111,6 +108,7 @@ err_t StartDifferentiator(const char * database, const char * reportFile) {
 
 #define DIF_CONST(val)        (MakeDifNode(NODE_CONST, MakeConstValue(val), NULL, NULL))
 #define DIF_ADD(left, right)  (MakeDifNode(NODE_OP,    MakeOperValue(OP_ADD), left, right))
+#define DIF_SUB(left, right)  (MakeDifNode(NODE_OP,    MakeOperValue(OP_SUB), left, right))
 
 struct treeNode_t * TakeDerivative(const treeNode_t * node) {
 
@@ -129,6 +127,7 @@ struct treeNode_t * TakeDerivative(const treeNode_t * node) {
             switch (node->value.opVal) {
             
                 case (OP_ADD): return DIF_ADD(DIF_DL, DIF_DR);
+                case (OP_SUB): return DIF_SUB(DIF_DL, DIF_DR);
 
                 default: break;
             }
@@ -242,6 +241,13 @@ static treeElem_t MakeConstValue(constValue_t value) {
     return newValue;
 }
 
+static treeElem_t MakeVariableValue(varValue_t value) {
+
+    treeElem_t newValue = {};
+    newValue.varVal = value;
+    return newValue;
+}
+
 static treeElem_t MakeOperValue(operValue_t value) {
 
     treeElem_t newValue = {};
@@ -268,6 +274,39 @@ static struct treeNode_t * MakeDifNode( enum NODE_TYPES type,
     DIF_LOGGING(logStream, newNode);
     
     return newNode;
+}
+
+static struct treeNode_t * CopySubTree(treeNode_t * node) {
+
+    ASSERT(node);
+
+    if (NodeVerify(node) != ERR_OK) {
+        PRINT_DEBUG("Current node %p doesn't verified\n", node);
+        return NULL;
+    }
+
+    treeNode_t * newRoot = MakeNode(node->type, node->value);
+    if (!newRoot) return NULL;
+
+    if (node->left)  {
+        treeNode_t * newLeft  = CopySubTree(node->left);
+        if (!newLeft) {
+            free(newRoot);
+            return NULL;
+        }
+        if (AttachLeft(newRoot, newLeft) != ERR_OK) return NULL;
+    }
+
+    if (node->right) {
+        treeNode_t * newRight = CopySubTree(node->right);
+        if (!newRight) {
+            free(newRoot);
+            return NULL;
+        }
+        if (AttachRight(newRoot, newRight) != ERR_OK) return NULL;
+    }
+
+    return newRoot;
 }
 
 // --------------------------------------------
@@ -302,6 +341,7 @@ static void ReportStep(const treeNode_t * node) {
 
     ASSERT(node);
 
+    // FIXME: huinya
     static size_t step = 0;
     step++;
 
