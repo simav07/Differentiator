@@ -1,21 +1,10 @@
 #include "include/diff.h"
 
-/*
-ROAD MAP:
-
-0. Architecture
-1. struct, enum with operation types and variables
-2. Function NewNode and DLS
-3. Graphical dump
-4. .tex dump (logging)
-5. Reading
-6. Diff + _DL, _DR
-7. Dump a tree with differential
-*/
+// TODO: flag --compileTex for compilation pdf after the ending of program
 
 const char * FILE_DATABASE = "default.txt";
 
-int main(int argc, char * argv[]) {
+int main(const int argc, char * argv[]) {
 
     const char * readFrom = FILE_DATABASE;
     const char * writeTo = NULL;
@@ -30,4 +19,6 @@ int main(int argc, char * argv[]) {
         printf(RED "Error of getting a derivative...\n" RESET);
         PRINT_DEBUG(YELLOW "Error code: %d\n" RESET, diffStat);
     }
+
+    return 0;
 }

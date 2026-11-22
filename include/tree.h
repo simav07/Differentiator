@@ -69,7 +69,7 @@ const size_t MAX_NODE_MESSAGE = 128;
 err_t TreeCtor(binTree * tree);
 void  TreeDtor(binTree * tree);
 
-struct treeNode_t * MakeNode(enum NODE_TYPES type, treeElem_t val);
+struct treeNode_t * CreateNode(enum NODE_TYPES type, treeElem_t val);
 // err_t DeleteNode(treeNode_t * node);
 
 err_t SetNodeValue(treeNode_t * node, enum NODE_TYPES type, treeElem_t val);

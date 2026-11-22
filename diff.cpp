@@ -8,10 +8,58 @@
 // TODO: array with values of variables (for x for example)
 // TODO: CopySubTree()
 
+/* TODO: singleton
+
+ int * SingletonInt() {
+     static int instance = 42;
+     return &instance;
+ }
+
+*/
+
+/*
+
+enum VarId {
+
+    ID_X,
+    ID_Y,
+    ID_Z,
+
+    VAR_COUNT,
+};
+
+const char * const VAR_NAMES[VAR_COUNT] {
+
+    "x",
+    "y",
+    "z",
+
+};
+
+struct Variable {
+
+    enum VarId id;
+    const char * name;
+    varValue_t value;
+
+};
+
+struct Variable DIF_VARIABLES[VAR_COUNT] {
+
+    {.id = ID_X, .name = VAR_NAMES[ID_X], .value = 0},
+    {.id = ID_Y, .name = VAR_NAMES[ID_Y], .value = 0},
+    {.id = ID_Z, .name = VAR_NAMES[ID_Z], .value = 0},
+
+}
+
+
+
+*/
+
 static FILE * reportStream = NULL;
 static FILE * logStream    = NULL;
 
-const char * DEFAULT_OUTPUT = "report.tex";
+static const char * const DEFAULT_OUTPUT = "report.tex";
 
 static treeElem_t MakeConstValue(constValue_t value);
 static treeElem_t MakeVariableValue(varValue_t value);
@@ -20,27 +68,13 @@ static treeElem_t MakeOperValue(operValue_t value);
 static err_t CalcOperationResult(enum NODE_OPER type, constValue_t leftResult,
                                  constValue_t rightResult, constValue_t * result);
 
+static struct treeNode_t * CopySubTree(treeNode_t * node);
+
 static struct treeNode_t * MakeDifNode(enum NODE_TYPES type, treeElem_t value,
                                       treeNode_t * left, treeNode_t * right);
 
 static void ReportStep(const treeNode_t * node);
 static void PrintDescription(FILE * reportStream, const treeNode_t * node);
-
-// ARCHITECTURE
-/*
-    1. Read the formula.
-    Read buffer:
-        a) enum NODE_TYPES GetOperatorType(const char * operInfo)
-        b) err_t SetNodeData(const char * operBuffer, enum NODE_TYPES * type, treeElem_t * value)
-            -> for every case - own parser (const, var, op)
-            -> for every case: node->value = newValue;
-    2. RestoreTree
-    3. Prepare .tex
-    3. TakeDerivative(tree->ficPointer->left);
-        a) CopySubTree()
-        b) ComputeNode()
-    4. Functions for differentiator: degree, trigonometric functions, logarithm, exponent
-*/
 
 err_t StartDifferentiator(const char * database, const char * reportFile) {
 
@@ -67,7 +101,9 @@ err_t StartDifferentiator(const char * database, const char * reportFile) {
         return htmlStat;
     }
 
-    err_t reportStat = ReportOpen(&reportStream, (reportFile == NULL) ? DEFAULT_OUTPUT : reportFile);
+    err_t reportStat = ReportOpen(&reportStream, 
+                                 (reportFile == NULL) ? 
+                                    DEFAULT_OUTPUT : reportFile);
     IS_STAT_OK(reportStat);
 
     binTree diffTree = {};
@@ -98,18 +134,26 @@ err_t StartDifferentiator(const char * database, const char * reportFile) {
     return ERR_OK;
 }
 
-    
 // ---------------------------------------------------------------
-//  DLS
+//  DSL (Domain specific language)
 // ---------------------------------------------------------------
 
 #define DIF_DL (TakeDerivative(node->left))
 #define DIF_DR (TakeDerivative(node->right))
 
 #define DIF_CONST(val)        (MakeDifNode(NODE_CONST, MakeConstValue(val), NULL, NULL))
-#define DIF_ADD(left, right)  (MakeDifNode(NODE_OP,    MakeOperValue(OP_ADD), left, right))
-#define DIF_SUB(left, right)  (MakeDifNode(NODE_OP,    MakeOperValue(OP_SUB), left, right))
+#define DIF_ADD(left, right)  (MakeDifNode(NODE_OP,    MakeOperValue(OP_ADD), (left), (right)))
+#define DIF_SUB(left, right)  (MakeDifNode(NODE_OP,    MakeOperValue(OP_SUB), (left), (right)))
+// #define DIF_MUL(left, right)  (MakeDifNode(NODE_OP,    MakeOperValue(OP_ADD), ))
 
+/*
+
+/#define DIF_MUL(left, right) MakeDifNode(NODE_OP, MakeOperValue(OP_ADD), \
+                                          MakeDifNode(NODE_OP, MakeOperValue(OP_MUL), \
+                                                               TakeDerivative(left), CopySubTree(right)), \
+                                          MakeDifNode(NODE_OP, MakeOperValue(OP_MUL), \
+                                                               CopySubTree(left), TakeDerivative(right)))
+*/
 struct treeNode_t * TakeDerivative(const treeNode_t * node) {
 
     ASSERT(node);
@@ -174,7 +218,7 @@ err_t ComputeNode(const treeNode_t * node, constValue_t * result) {
         IS_STAT_OK(rightStat);
 
         constValue_t newResult = 0;
-        err_t calcStat = CalcOperationResult(node->value.opVal, leftResult, 
+        err_t calcStat = CalcOperationResult(node->value.opVal, leftResult,
                                              rightResult, &newResult);
         IS_STAT_OK(calcStat);
         *result = newResult;
@@ -193,7 +237,8 @@ static err_t CalcOperationResult(enum NODE_OPER type,
     ASSERT(result);
 
     const OperationInfo * oper = GetOperationInfo(type);
-    if (oper == NULL || oper->nArgs != 2 || oper->operation == NULL) return ERR_GET_OP;
+    if (oper == NULL || oper->nArgs != 2 || oper->operation == NULL) 
+        return ERR_GET_OP;
 
     constValue_t newResult = 0;
     err_t calcStat = oper->operation(leftResult, rightResult, &newResult);
@@ -260,7 +305,7 @@ static struct treeNode_t * MakeDifNode( enum NODE_TYPES type,
                                         treeNode_t * left,
                                         treeNode_t * right ) {
 
-    treeNode_t * newNode = MakeNode(type, value);
+    treeNode_t * newNode = CreateNode(type, value);
     if (!newNode) return NULL;
         
     newNode->left   = left;
@@ -285,7 +330,7 @@ static struct treeNode_t * CopySubTree(treeNode_t * node) {
         return NULL;
     }
 
-    treeNode_t * newRoot = MakeNode(node->type, node->value);
+    treeNode_t * newRoot = CreateNode(node->type, node->value);
     if (!newRoot) return NULL;
 
     if (node->left)  {

@@ -122,7 +122,7 @@ err_t MakeTree(const char ** buffer, treeNode_t * parent, treeNode_t ** newTree)
         if (!nextPtr) return ERR_GET_ORDER;
         *buffer = nextPtr;
 
-        treeNode_t * newNode = MakeNode(type, newValue);
+        treeNode_t * newNode = CreateNode(type, newValue);
         if (!newNode) return ERR_MAKE_NODE;
 
         treeNode_t * leftSubTree  = NULL;

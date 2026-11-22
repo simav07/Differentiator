@@ -33,6 +33,7 @@ static const struct OperationInfo OPERATIONS[OP_COUNT] = {
 
 const struct OperationInfo * GetOperationInfo(enum NODE_OPER operNum) {
     
+    // TODO: check operNum < opCount
     if ((unsigned int)operNum >= (unsigned int)OP_COUNT) return NULL;
     if (OPERATIONS[operNum].symbol == NULL) return NULL;
 

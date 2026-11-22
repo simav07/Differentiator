@@ -64,7 +64,7 @@ err_t TreeCtor(binTree * tree) {
     ASSERT(tree);
 
     treeElem_t value = {};
-    treeNode_t * newNullPtr = MakeNode(TREE_POISON, value);
+    treeNode_t * newNullPtr = CreateNode(TREE_POISON, value);
     if (!newNullPtr) return ERR_FICT;
 
     newNullPtr->isFictitious = true;
@@ -91,7 +91,7 @@ void TreeDtor(binTree * tree) {
     tree->ficPointer = NULL;
 }
 
-struct treeNode_t * MakeNode(enum NODE_TYPES type, treeElem_t val) {
+struct treeNode_t * CreateNode(enum NODE_TYPES type, treeElem_t val) {
 
     treeNode_t * newNode = (treeNode_t *)calloc(1, sizeof(treeNode_t));
     if (newNode == NULL) return NULL;
@@ -110,6 +110,10 @@ struct treeNode_t * MakeNode(enum NODE_TYPES type, treeElem_t val) {
     
     return newNode;
 }
+
+// error_e
+// struct_s
+// typedef_t
 
 err_t SetNodeValue(treeNode_t * node, enum NODE_TYPES type, treeElem_t val) {
 
