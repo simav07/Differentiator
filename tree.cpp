@@ -267,30 +267,6 @@ bool IsRoot(const treeNode_t * node) {
     return (node->parent != NULL && node->parent->isFictitious);
 }
 
-void PrintNodeValue(FILE * stream, const treeNode_t * node) {
-
-    ASSERT(stream);
-    ASSERT(node);
-
-    switch (node->type) {
-
-        case (NODE_CONST): fprintf(stream, "%lg",    node->value.constVal);  break;
-        case (NODE_VAR): {
-            const char * name = GetVarName(node->value.varVal);
-            fprintf(stream, "%s", name ? name : "INVALID_VAR");
-            break;
-        }
-        case (NODE_OP): {
-            const OperationInfo * oper = GetOperationInfo(node->value.opVal);
-            fprintf(stream, "%s", oper ? oper->symbol : "INVALID_OP");
-            break;
-        }
-
-        case (NODE_NONE): fprintf(stream, "NONE"); break;
-        default:          fprintf(stream, "INVALID_TYPE"); break;
-    }
-}
-
 bool IsPoison(enum NODE_TYPES type) {
 
     return type == TREE_POISON;

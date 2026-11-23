@@ -19,4 +19,6 @@ const char * ReadBuffer(const char * beginData, enum NODE_TYPES * type, treeElem
 
 err_t SetNodeData(const char * operBuffer, enum NODE_TYPES * type, treeElem_t * value);
 
+void PrintNodeValue(FILE * stream, const treeNode_t * node);
+
 #endif

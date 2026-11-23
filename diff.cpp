@@ -20,8 +20,6 @@
 static FILE * reportStream = NULL;
 static FILE * logStream    = NULL;
 
-#define ReportMessage(format, ...) (fprintf(reportStream, format, ##__VA_ARGS__))
-
 static const char * const DEFAULT_OUTPUT = "report.tex";
 
 static treeElem_t MakeConstValue(constValue_t value);
@@ -37,12 +35,7 @@ static struct treeNode_t * CopySubTree(treeNode_t * node);
 static struct treeNode_t * MakeDifNode(enum NODE_TYPES type, treeElem_t value,
                                        treeNode_t * left, treeNode_t * right);
 
-static void ReportStep(const treeNode_t * source, const treeNode_t * derivative);
-static bool MaySkipReport(const treeNode_t * node);
-static void PrintDescription(FILE * reportStream, const treeNode_t * node);
-static void WriteTexFormula(FILE * texStream, const treeNode_t * node);
 
-static bool IsPriority(const treeNode_t * node);
 
 err_t StartDifferentiator(const char * database, const char * reportFile, varId_t diffId) {
 
@@ -146,6 +139,8 @@ struct treeNode_t * TakeDerivative(const treeNode_t * node, varId_t diffId) {
     HTML_MESSAGE(logStream, "The current subtree for differentiation:");
     DIF_LOGGING(logStream, node);
 
+    BeginReportStep(reportStream, node);
+
     treeNode_t * derivative = NULL;
 
     switch (node->type) {
@@ -176,8 +171,8 @@ struct treeNode_t * TakeDerivative(const treeNode_t * node, varId_t diffId) {
 
     if (!derivative) return NULL;
 
-    if (!MaySkipReport(node))
-        ReportStep(node, derivative);
+    // ReportStep(reportStream, node, derivative);
+    EndReportStep(reportStream, node, derivative);
 
     return derivative;
 }
@@ -357,138 +352,3 @@ static struct treeNode_t * CopySubTree(treeNode_t * node) {
 
     return newRoot;
 }
-
-// --------------------------------------------
-// Report
-// --------------------------------------------
-
-err_t ReportOpen(FILE ** reportStream,
-                 const char * filename) {
-
-    ASSERT(reportStream);
-    ASSERT(filename);
-
-    FILE * newStream = fopen(filename, "w");
-    if (newStream == NULL) return ERR_FILEOPEN;
-
-    if (fprintf(newStream, "\\documentclass{article}\n"
-                           "\\usepackage[utf8]{inputenc}\n"
-                           "\\usepackage[T2A]{fontenc}\n"
-                           "\\usepackage[russian]{babel}\n"
-                           "\\usepackage{amsmath}\n"
-                           "\\begin{document}\n") < 0) {
-        fclose(newStream);
-        return ERR_FILEWRITE;
-    }
-
-    *reportStream = newStream;
-
-    return ERR_OK;
-}
-
-static void ReportStep(const treeNode_t * source, const treeNode_t * derivative) {
-
-    ASSERT(source);
-    ASSERT(derivative);
-
-    PrintDescription(reportStream, source);
-
-    ReportMessage("\nИсходное выражение:\n");
-
-    fprintf(reportStream, "\\begin{equation*}\n");
-    WriteTexFormula(reportStream, source);
-    fprintf(reportStream, "\n\\end{equation*}\n");
-
-    ReportMessage("Полученная производная:\n");
-
-    fprintf(reportStream, "\\begin{equation*}\n");
-    WriteTexFormula(reportStream, derivative);
-    fprintf(reportStream, "\n\\end{equation*}\n");
-}
-
-static bool MaySkipReport(const treeNode_t * node) {
-
-    ASSERT(node);
-
-    if (node->type == NODE_CONST || node->type == NODE_VAR) return true;
-
-    return false;
-}
-
-static void WriteTexFormula(FILE * texStream, const treeNode_t * node) {
-
-    ASSERT(texStream);
-    ASSERT(node);
-
-    const bool isPriority = IsPriority(node);
-
-    fprintf(texStream, "{");
-    
-    if (!isPriority) fprintf(texStream, "(");
-
-    if (node->left) WriteTexFormula(texStream, node->left);
-    
-    PrintNodeValue(texStream, node);
-
-    if (node->right) WriteTexFormula(texStream, node->right);
-
-    if (!isPriority) fprintf(texStream, ")");
-
-    fprintf(texStream, "}");
-}
-
-static bool IsPriority(const treeNode_t * node) {
-
-    ASSERT(node);
-    if (!node->parent ||
-        node->parent->isFictitious) return true;
-    if (node->type != NODE_OP)      return true;
-
-    const OperationInfo * nodeOperInfo = GetOperationInfo(node->value.opVal);
-    if (!nodeOperInfo) return true;
-    const OperationInfo * parOperInfo  = GetOperationInfo(node->parent->value.opVal);
-    if (!parOperInfo) return true;
-
-    uint8_t parentPriority = parOperInfo->priority;
-    uint8_t nodePriority   = nodeOperInfo->priority;
-
-    if (nodePriority > parentPriority) return false;
-
-    if (nodePriority == parentPriority &&
-        node->parent->right == node &&
-        (node->parent->value.opVal == OP_SUB ||
-         node->parent->value.opVal == OP_DIV))  return false;
-
-    return true;
-}
-
-static void PrintDescription(FILE * reportStream, const treeNode_t * node) {
-
-    ASSERT(reportStream);
-    ASSERT(node);
-
-    enum NODE_TYPES type = node->type;
-    treeElem_t value     = node->value;
-    if (type != NODE_OP) return;
-
-    const OperationInfo * operInfo = GetOperationInfo(value.opVal);
-    if (!operInfo) {
-        fprintf(reportStream, "Хз что за операция\n");
-        return;
-    }
-    
-    fprintf(reportStream, "%s", operInfo->comment);
-
-}
-
-err_t ReportClose(FILE * reportStream) {
-
-    if (!reportStream) return ERR_OK;
-
-    err_t status = ERR_OK;
-    if (fprintf(reportStream, "\\end{document}\n") < 0) status = ERR_FILEWRITE;
-    if (fclose(reportStream) != 0)                      status = ERR_FILEWRITE;
-
-    return status;
-}
-
