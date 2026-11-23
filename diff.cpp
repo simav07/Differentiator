@@ -3,11 +3,7 @@
 #include "include/log.h"
 #include "include/variables.h"
 
-// TODO: logging
-// TODO: function that includes loading diff tree, calculating, logging,
-//       and printing result
-// TODO: array with values of variables (for x for example)
-// TODO: CopySubTree()
+// TODO: fix report writing
 
 /* TODO: singleton
 
@@ -18,8 +14,11 @@
 
 */
 
+
 static FILE * reportStream = NULL;
 static FILE * logStream    = NULL;
+
+#define ReportMessage(format, ...) (fprintf(reportStream, format, ##__VA_ARGS__))
 
 static const char * const DEFAULT_OUTPUT = "report.tex";
 
@@ -36,22 +35,20 @@ static struct treeNode_t * CopySubTree(treeNode_t * node);
 static struct treeNode_t * MakeDifNode(enum NODE_TYPES type, treeElem_t value,
                                        treeNode_t * left, treeNode_t * right);
 
-static void ReportStep(const treeNode_t * node);
+static void ReportStep(const treeNode_t * source, const treeNode_t * derivative);
+static bool MaySkipReport(const treeNode_t * node);
 static void PrintDescription(FILE * reportStream, const treeNode_t * node);
 static void WriteTexFormula(FILE * texStream, const treeNode_t * node);
 
 static bool IsPriority(const treeNode_t * node);
 
-err_t StartDifferentiator(const char * database, const char * reportFile) {
+err_t StartDifferentiator(const char * database, const char * reportFile, varId_t diffId) {
 
     ASSERT(database);
     // ReportFile may be NULL
 
     // TODO: TXLib nightmare
     // TODO: --deepseek, tokens, one time password, ограничить глубину поиска
-
-    // TODO: Get the diff variable from stdin
-    varId_t diffVar = ID_X;
 
     binTree tree = {};
     err_t ctorStat  = TreeCtor(&tree);
@@ -79,8 +76,7 @@ err_t StartDifferentiator(const char * database, const char * reportFile) {
     err_t diffStat   = TreeCtor(&diffTree);
     IS_STAT_OK(diffStat);
 
-    // TODO: Choose a varId_t and pass it to TakeDerivative; update its declaration in diff.h.
-    treeNode_t * newDerivative = TakeDerivative(tree.ficPointer->left, diffVar);
+    treeNode_t * newDerivative = TakeDerivative(tree.ficPointer->left, diffId);
     if (!newDerivative) return ERR_DERIVATIVE;
     IS_STAT_OK(AttachLeft(diffTree.ficPointer, newDerivative));
     
@@ -88,12 +84,7 @@ err_t StartDifferentiator(const char * database, const char * reportFile) {
     IS_STAT_OK(ComputeNode(diffTree.ficPointer->left, &result));
     printf("Result: %lg\n", result);
 
-    // err_t dumpStat = TreeDump(logStream, tree.ficPointer);
-
     TreeDump(logStream, diffTree.ficPointer); // TODO: huinya
-
-    // TODO: compile pdf report
-    // system("pdflatex -interaction=nonstopmode -halt-on-error %s", reportFile);
 
     err_t closeStat = ReportClose(reportStream);
     IS_STAT_OK(closeStat);
@@ -125,7 +116,6 @@ err_t StartDifferentiator(const char * database, const char * reportFile) {
                                           MakeDifNode(NODE_OP, MakeOperValue(OP_MUL), \
                                                                CopySubTree(left), TakeDerivative(right, diffId)))
 
-// TODO: Add a varId_t argument and check that it is in [0, VAR_COUNT).
 struct treeNode_t * TakeDerivative(const treeNode_t * node, varId_t diffId) {
 
     ASSERT(node);
@@ -133,22 +123,23 @@ struct treeNode_t * TakeDerivative(const treeNode_t * node, varId_t diffId) {
 
     HTML_MESSAGE(logStream, "The current subtree for differentiation:");
     DIF_LOGGING(logStream, node);
-    ReportStep(node);
+
+    treeNode_t * derivative = NULL;
 
     switch (node->type) {
     
-        case (NODE_CONST): return DIF_CONST(0);
-        // TODO: Return 1 only when node->value.varVal matches the differentiation ID, otherwise 0.
-        case (NODE_VAR):   return DIF_VAR(node);
-                           // return DIF_CONST((node->value.varVal == diffId) ?
-                           //                  1 : 0); // return DIF_CONST(1)
+        case (NODE_CONST): derivative = DIF_CONST(0);  break;
+
+        case (NODE_VAR):   derivative = DIF_VAR(node); break;
 
         case (NODE_OP): {
             switch (node->value.opVal) {
             
-                case (OP_ADD): return DIF_ADD(DIF_DL, DIF_DR);
-                case (OP_SUB): return DIF_SUB(DIF_DL, DIF_DR);
-                case (OP_MUL): return DIF_MUL(N_LEFT, N_RIGHT);
+                case (OP_ADD): derivative = DIF_ADD(DIF_DL, DIF_DR);  break;
+
+                case (OP_SUB): derivative = DIF_SUB(DIF_DL, DIF_DR);  break;
+
+                case (OP_MUL): derivative = DIF_MUL(N_LEFT, N_RIGHT); break;
 
                 default: break;
             }
@@ -159,7 +150,12 @@ struct treeNode_t * TakeDerivative(const treeNode_t * node, varId_t diffId) {
         default: break;
     }
 
-    return NULL;
+    if (!derivative) return NULL;
+
+    if (!MaySkipReport(node))
+        ReportStep(node, derivative);
+
+    return derivative;
 }
 
 err_t ComputeNode(const treeNode_t * node, constValue_t * result) {
@@ -225,26 +221,34 @@ static err_t CalcOperationResult(enum NODE_OPER type,
     return ERR_OK;
 }
 
-err_t ArgvParser(int argc, char * argv[], const char ** readFrom, const char ** writeTo) {
+err_t ArgvParser(int argc, char * argv[], const char ** readFrom, const char ** writeTo,
+                 varId_t * diffId) {
 
     ASSERT(argv);
     ASSERT(*argv);
     ASSERT(readFrom);
     ASSERT(writeTo);
+    ASSERT(diffId);
 
     struct option longOptions[] = {
         {"database", required_argument, 0, 'd'},
         {"output",   required_argument, 0, 'o'},
+        {"diffvar",  required_argument, 0, 'v'},
         {0, 0, 0, 0}
     };
 
     int flag = 0;
     int optIndex = 0;
 
-    while ((flag = getopt_long(argc, argv, "d:o:", longOptions, &optIndex)) != -1) {
+    while ((flag = getopt_long(argc, argv, "d:o:v:", longOptions, &optIndex)) != -1) {
         switch (flag) {
             case ('d'): *readFrom = optarg; break;
             case ('o'): *writeTo  = optarg; break;
+            case ('v'): {
+                err_t findStat = FindVarId(optarg, diffId);
+                IS_STAT_OK(findStat);
+                break;
+            }
             default: return ERR_INPUT;
         }
     }
@@ -358,19 +362,33 @@ err_t ReportOpen(FILE ** reportStream,
     return ERR_OK;
 }
 
-static void ReportStep(const treeNode_t * node) {
+static void ReportStep(const treeNode_t * source, const treeNode_t * derivative) {
+
+    ASSERT(source);
+    ASSERT(derivative);
+
+    PrintDescription(reportStream, source);
+
+    ReportMessage("\nИсходное выражение:\n");
+
+    fprintf(reportStream, "\\begin{equation*}\n");
+    WriteTexFormula(reportStream, source);
+    fprintf(reportStream, "\n\\end{equation*}\n");
+
+    ReportMessage("Полученная производная:\n");
+
+    fprintf(reportStream, "\\begin{equation*}\n");
+    WriteTexFormula(reportStream, derivative);
+    fprintf(reportStream, "\n\\end{equation*}\n");
+}
+
+static bool MaySkipReport(const treeNode_t * node) {
 
     ASSERT(node);
 
-    // FIXME: huinya
-    static size_t step = 0;
-    step++;
+    if (node->type == NODE_CONST || node->type == NODE_VAR) return true;
 
-    PrintDescription(reportStream, node);
-
-    fprintf(reportStream, "\\begin{equation*}\n");
-    WriteTexFormula(reportStream, node);
-    fprintf(reportStream, "\n\\end{equation*}\n");
+    return false;
 }
 
 static void WriteTexFormula(FILE * texStream, const treeNode_t * node) {
@@ -378,7 +396,6 @@ static void WriteTexFormula(FILE * texStream, const treeNode_t * node) {
     ASSERT(texStream);
     ASSERT(node);
 
-    // bool IsPriority = false;
     const bool isPriority = IsPriority(node);
 
     fprintf(texStream, "{");
@@ -386,17 +403,14 @@ static void WriteTexFormula(FILE * texStream, const treeNode_t * node) {
     if (!isPriority) fprintf(texStream, "(");
 
     if (node->left) WriteTexFormula(texStream, node->left);
-    // else            fprintf(texStream, NULL_CHILD);
     
     PrintNodeValue(texStream, node);
 
     if (node->right) WriteTexFormula(texStream, node->right);
-    // else             fprintf(texStream, NULL_CHILD);
 
     if (!isPriority) fprintf(texStream, ")");
 
     fprintf(texStream, "}");
-
 }
 
 static bool IsPriority(const treeNode_t * node) {

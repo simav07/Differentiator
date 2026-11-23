@@ -13,12 +13,13 @@
 // Functions
 // ---------------------------------------------------------------
 
-err_t StartDifferentiator(const char * database, const char * reportFile);
+err_t StartDifferentiator(const char * database, const char * reportFile, varId_t diffId);
 
 struct treeNode_t * TakeDerivative(const treeNode_t * node, varId_t diffId);
 
 err_t ComputeNode(const treeNode_t * node, constValue_t * result);
 
-err_t ArgvParser(int argc, char * argv[], const char ** readFrom, const char ** writeTo);
+err_t ArgvParser(int argc, char * argv[], const char ** readFrom, const char ** writeTo,
+                 varId_t * diffId);
 
 #endif
