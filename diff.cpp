@@ -4,6 +4,8 @@
 #include "include/variables.h"
 
 // TODO: fix report writing
+//          a) frac
+//          b) ?
 
 /* TODO: singleton
 
@@ -105,16 +107,36 @@ err_t StartDifferentiator(const char * database, const char * reportFile, varId_
 #define DIF_DL (TakeDerivative(N_LEFT, diffId))
 #define DIF_DR (TakeDerivative(N_RIGHT, diffId))
 
-#define DIF_CONST(val)        (MakeDifNode(NODE_CONST, MakeConstValue(val), NULL, NULL))
-#define DIF_VAR(node)         (DIF_CONST(((node->value.varVal == diffId) ? 1 : 0)))
-#define DIF_ADD(left, right)  (MakeDifNode(NODE_OP,    MakeOperValue(OP_ADD), (left), (right)))
-#define DIF_SUB(left, right)  (MakeDifNode(NODE_OP,    MakeOperValue(OP_SUB), (left), (right)))
+#define COPY_DL (CopySubTree(N_LEFT))
+#define COPY_DR (CopySubTree(N_RIGHT))
 
+#define DO_MUL(left, right) (MakeDifNode(NODE_OP, MakeOperValue(OP_MUL), left, right))
+#define DO_DIV(left, right) (MakeDifNode(NODE_OP, MakeOperValue(OP_DIV), left, right))
+#define DO_SUB(left, right) (MakeDifNode(NODE_OP, MakeOperValue(OP_SUB), left, right))
+#define DO_ADD(left, right) (MakeDifNode(NODE_OP, MakeOperValue(OP_ADD), left, right))
+
+#define DIF_CONST(val)  (MakeDifNode(NODE_CONST, MakeConstValue(val), NULL, NULL))
+#define DIF_VAR(node)   (DIF_CONST(((node->value.varVal == diffId) ? 1 : 0)))
+
+#define DIF_ADD()       (MakeDifNode(NODE_OP,    MakeOperValue(OP_ADD), DIF_DL, DIF_DR))
+#define DIF_SUB()       (MakeDifNode(NODE_OP,    MakeOperValue(OP_SUB), DIF_DL, DIF_DR))
+
+/*
 #define DIF_MUL(left, right) MakeDifNode(NODE_OP, MakeOperValue(OP_ADD), \
                                           MakeDifNode(NODE_OP, MakeOperValue(OP_MUL), \
                                                                TakeDerivative(left, diffId), CopySubTree(right)), \
                                           MakeDifNode(NODE_OP, MakeOperValue(OP_MUL), \
                                                                CopySubTree(left), TakeDerivative(right, diffId)))
+*/
+
+#define DIF_MUL() (MakeDifNode( NODE_OP, MakeOperValue(OP_ADD), \
+                                DO_MUL(DIF_DL, COPY_DR), DO_MUL(COPY_DL, DIF_DR) ))
+
+#define DIF_DIV() (DO_DIV (                                                    \
+                    DO_SUB( DO_MUL(DIF_DL, COPY_DR), DO_MUL(COPY_DL, DIF_DR) ),\
+                    DO_MUL( COPY_DR, COPY_DR )                                 \
+                  )                                                            \
+                )
 
 struct treeNode_t * TakeDerivative(const treeNode_t * node, varId_t diffId) {
 
@@ -135,11 +157,13 @@ struct treeNode_t * TakeDerivative(const treeNode_t * node, varId_t diffId) {
         case (NODE_OP): {
             switch (node->value.opVal) {
             
-                case (OP_ADD): derivative = DIF_ADD(DIF_DL, DIF_DR);  break;
+                case (OP_ADD): derivative = DIF_ADD();  break;
 
-                case (OP_SUB): derivative = DIF_SUB(DIF_DL, DIF_DR);  break;
+                case (OP_SUB): derivative = DIF_SUB();  break;
 
-                case (OP_MUL): derivative = DIF_MUL(N_LEFT, N_RIGHT); break;
+                case (OP_MUL): derivative = DIF_MUL(); break;
+
+                case (OP_DIV): derivative = DIF_DIV(); break;    
 
                 default: break;
             }
