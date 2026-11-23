@@ -1,11 +1,10 @@
 #include "include/tree_io.h"
 #include "include/file_io.h"
 #include "include/operations.h"
-#include <ctype.h>
+#include "include/variables.h"
 
 static enum NODE_TYPES GetOperatorType(const char * operBuffer);
 static err_t GetConstValue(const char * operBuffer, constValue_t * newValue);
-static err_t GetVarValue(const char * operBuffer, varValue_t * newValue);
 static err_t GetOperValue(const char * operBuffer, operValue_t * newValue);
 
 void PrintTreePrefix(FILE * stream, const treeNode_t * node) {
@@ -199,8 +198,8 @@ err_t SetNodeData(const char * operBuffer, enum NODE_TYPES * type, treeElem_t * 
         }
 
         case (NODE_VAR): {
-            varValue_t newValue = 0;
-            err_t getStat = GetVarValue(operBuffer, &newValue);
+            varId_t newValue = 0;
+            err_t getStat = FindVarId(operBuffer, &newValue);
             IS_STAT_OK(getStat);
             newData.varVal = newValue;
             break;
@@ -231,8 +230,8 @@ static enum NODE_TYPES GetOperatorType(const char * operBuffer) {
     operValue_t operValue = OP_ADD;
     if (GetOperValue(operBuffer, &operValue) == ERR_OK) return NODE_OP;
 
-    varValue_t varValue = 0;
-    if (GetVarValue(operBuffer, &varValue) == ERR_OK) return NODE_VAR;
+    varId_t varValue = 0;
+    if (FindVarId(operBuffer, &varValue) == ERR_OK) return NODE_VAR;
 
     constValue_t constValue = 0;
     if (GetConstValue(operBuffer, &constValue) == ERR_OK) return NODE_CONST;
@@ -251,22 +250,6 @@ static err_t GetConstValue(const char * operBuffer, constValue_t * newValue) {
     if (count != 1 || operBuffer[offset] != '\0') return ERR_GET_CONST;
 
     *newValue = value;
-
-    return ERR_OK;
-}
-
-static err_t GetVarValue(const char * operBuffer, varValue_t * newValue) {
-
-    ASSERT(operBuffer);
-    ASSERT(newValue);
-
-    if (strlen(operBuffer) != 1 || !isalpha(*operBuffer)) return ERR_INPUT;
-
-    char value = '\0';
-    int count = sscanf(operBuffer, VAR_TYPE, &value);
-    if (count != 1) return ERR_INPUT;
-
-    *newValue = (unsigned char)value;
 
     return ERR_OK;
 }

@@ -1,5 +1,6 @@
 #include "include/tree.h"
 #include "include/operations.h"
+#include "include/variables.h"
 
 err_t NodeVerify(const treeNode_t * node) {
 
@@ -11,6 +12,7 @@ err_t NodeVerify(const treeNode_t * node) {
     if (node->type != NODE_CONST && node->type != NODE_VAR &&
         node->type != NODE_OP && node->type != NODE_NONE) return ERR_SET_DATA;
     if (node->type == NODE_OP && !GetOperationInfo(node->value.opVal)) return ERR_OP;
+    if (node->type == NODE_VAR && !GetVarName(node->value.varVal)) return ERR_VALUE;
 
     if (left == right && left != NULL)      return ERR_CHILDS;
     if (node->isFictitious && 
@@ -272,8 +274,12 @@ void PrintNodeValue(FILE * stream, const treeNode_t * node) {
 
     switch (node->type) {
 
-        case (NODE_CONST): fprintf(stream, "%.17g", node->value.constVal); break;
-        case (NODE_VAR):   fprintf(stream, VAR_TYPE, node->value.varVal); break;
+        case (NODE_CONST): fprintf(stream, "%lg",    node->value.constVal);  break;
+        case (NODE_VAR): {
+            const char * name = GetVarName(node->value.varVal);
+            fprintf(stream, "%s", name ? name : "INVALID_VAR");
+            break;
+        }
         case (NODE_OP): {
             const OperationInfo * oper = GetOperationInfo(node->value.opVal);
             fprintf(stream, "%s", oper ? oper->symbol : "INVALID_OP");

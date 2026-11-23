@@ -35,12 +35,12 @@ enum NODE_OPER {
 };
 
 typedef double         constValue_t;
-typedef int            varValue_t;
+typedef int            varId_t;
 typedef enum NODE_OPER operValue_t;
 
 union NodeValue {
     constValue_t constVal;
-    varValue_t   varVal;
+    varId_t      varVal;
     operValue_t  opVal;
 };
 

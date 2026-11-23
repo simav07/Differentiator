@@ -1,6 +1,7 @@
 #include "include/diff.h"
 #include "include/report.h"
 #include "include/log.h"
+#include "include/variables.h"
 
 // TODO: logging
 // TODO: function that includes loading diff tree, calculating, logging,
@@ -17,52 +18,14 @@
 
 */
 
-/*
-
-enum VarId {
-
-    ID_X,
-    ID_Y,
-    ID_Z,
-
-    VAR_COUNT,
-};
-
-const char * const VAR_NAMES[VAR_COUNT] {
-
-    "x",
-    "y",
-    "z",
-
-};
-
-struct Variable {
-
-    enum VarId id;
-    const char * name;
-    varValue_t value;
-
-};
-
-struct Variable DIF_VARIABLES[VAR_COUNT] {
-
-    {.id = ID_X, .name = VAR_NAMES[ID_X], .value = 0},
-    {.id = ID_Y, .name = VAR_NAMES[ID_Y], .value = 0},
-    {.id = ID_Z, .name = VAR_NAMES[ID_Z], .value = 0},
-
-}
-
-
-
-*/
-
 static FILE * reportStream = NULL;
 static FILE * logStream    = NULL;
 
 static const char * const DEFAULT_OUTPUT = "report.tex";
 
 static treeElem_t MakeConstValue(constValue_t value);
-static treeElem_t MakeVariableValue(varValue_t value);
+static treeElem_t MakeVariableValue(varId_t value);
+static treeElem_t MakeVariableValue(varId_t value);
 static treeElem_t MakeOperValue(operValue_t value);
 
 static err_t CalcOperationResult(enum NODE_OPER type, constValue_t leftResult,
@@ -71,10 +34,13 @@ static err_t CalcOperationResult(enum NODE_OPER type, constValue_t leftResult,
 static struct treeNode_t * CopySubTree(treeNode_t * node);
 
 static struct treeNode_t * MakeDifNode(enum NODE_TYPES type, treeElem_t value,
-                                      treeNode_t * left, treeNode_t * right);
+                                       treeNode_t * left, treeNode_t * right);
 
 static void ReportStep(const treeNode_t * node);
 static void PrintDescription(FILE * reportStream, const treeNode_t * node);
+static void WriteTexFormula(FILE * texStream, const treeNode_t * node);
+
+static bool IsPriority(const treeNode_t * node);
 
 err_t StartDifferentiator(const char * database, const char * reportFile) {
 
@@ -83,6 +49,9 @@ err_t StartDifferentiator(const char * database, const char * reportFile) {
 
     // TODO: TXLib nightmare
     // TODO: --deepseek, tokens, one time password, ограничить глубину поиска
+
+    // TODO: Get the diff variable from stdin
+    varId_t diffVar = ID_X;
 
     binTree tree = {};
     err_t ctorStat  = TreeCtor(&tree);
@@ -110,7 +79,8 @@ err_t StartDifferentiator(const char * database, const char * reportFile) {
     err_t diffStat   = TreeCtor(&diffTree);
     IS_STAT_OK(diffStat);
 
-    treeNode_t * newDerivative = TakeDerivative(tree.ficPointer->left);
+    // TODO: Choose a varId_t and pass it to TakeDerivative; update its declaration in diff.h.
+    treeNode_t * newDerivative = TakeDerivative(tree.ficPointer->left, diffVar);
     if (!newDerivative) return ERR_DERIVATIVE;
     IS_STAT_OK(AttachLeft(diffTree.ficPointer, newDerivative));
     
@@ -138,25 +108,28 @@ err_t StartDifferentiator(const char * database, const char * reportFile) {
 //  DSL (Domain specific language)
 // ---------------------------------------------------------------
 
-#define DIF_DL (TakeDerivative(node->left))
-#define DIF_DR (TakeDerivative(node->right))
+#define N_LEFT  ((node->left))
+#define N_RIGHT ((node->right))
+
+#define DIF_DL (TakeDerivative(N_LEFT, diffId))
+#define DIF_DR (TakeDerivative(N_RIGHT, diffId))
 
 #define DIF_CONST(val)        (MakeDifNode(NODE_CONST, MakeConstValue(val), NULL, NULL))
+#define DIF_VAR(node)         (DIF_CONST(((node->value.varVal == diffId) ? 1 : 0)))
 #define DIF_ADD(left, right)  (MakeDifNode(NODE_OP,    MakeOperValue(OP_ADD), (left), (right)))
 #define DIF_SUB(left, right)  (MakeDifNode(NODE_OP,    MakeOperValue(OP_SUB), (left), (right)))
-// #define DIF_MUL(left, right)  (MakeDifNode(NODE_OP,    MakeOperValue(OP_ADD), ))
 
-/*
+#define DIF_MUL(left, right) MakeDifNode(NODE_OP, MakeOperValue(OP_ADD), \
+                                          MakeDifNode(NODE_OP, MakeOperValue(OP_MUL), \
+                                                               TakeDerivative(left, diffId), CopySubTree(right)), \
+                                          MakeDifNode(NODE_OP, MakeOperValue(OP_MUL), \
+                                                               CopySubTree(left), TakeDerivative(right, diffId)))
 
-/#define DIF_MUL(left, right) MakeDifNode(NODE_OP, MakeOperValue(OP_ADD), \
-                                          MakeDifNode(NODE_OP, MakeOperValue(OP_MUL), \
-                                                               TakeDerivative(left), CopySubTree(right)), \
-                                          MakeDifNode(NODE_OP, MakeOperValue(OP_MUL), \
-                                                               CopySubTree(left), TakeDerivative(right)))
-*/
-struct treeNode_t * TakeDerivative(const treeNode_t * node) {
+// TODO: Add a varId_t argument and check that it is in [0, VAR_COUNT).
+struct treeNode_t * TakeDerivative(const treeNode_t * node, varId_t diffId) {
 
     ASSERT(node);
+    ASSERT(IsIdPossible(diffId));
 
     HTML_MESSAGE(logStream, "The current subtree for differentiation:");
     DIF_LOGGING(logStream, node);
@@ -165,13 +138,17 @@ struct treeNode_t * TakeDerivative(const treeNode_t * node) {
     switch (node->type) {
     
         case (NODE_CONST): return DIF_CONST(0);
-        case (NODE_VAR):   return DIF_CONST(1);
+        // TODO: Return 1 only when node->value.varVal matches the differentiation ID, otherwise 0.
+        case (NODE_VAR):   return DIF_VAR(node);
+                           // return DIF_CONST((node->value.varVal == diffId) ?
+                           //                  1 : 0); // return DIF_CONST(1)
 
         case (NODE_OP): {
             switch (node->value.opVal) {
             
                 case (OP_ADD): return DIF_ADD(DIF_DL, DIF_DR);
                 case (OP_SUB): return DIF_SUB(DIF_DL, DIF_DR);
+                case (OP_MUL): return DIF_MUL(N_LEFT, N_RIGHT);
 
                 default: break;
             }
@@ -202,8 +179,7 @@ err_t ComputeNode(const treeNode_t * node, constValue_t * result) {
     }
 
     if (node->type == NODE_VAR) {
-        // TODO: GetVariableValue();
-        return ERR_OK;
+        return GetVarValue(node->value.varVal, result);
     }
 
     if (node->type == NODE_OP) {
@@ -286,7 +262,7 @@ static treeElem_t MakeConstValue(constValue_t value) {
     return newValue;
 }
 
-static treeElem_t MakeVariableValue(varValue_t value) {
+static treeElem_t MakeVariableValue(varId_t value) {
 
     treeElem_t newValue = {};
     newValue.varVal = value;
@@ -334,7 +310,7 @@ static struct treeNode_t * CopySubTree(treeNode_t * node) {
     if (!newRoot) return NULL;
 
     if (node->left)  {
-        treeNode_t * newLeft  = CopySubTree(node->left);
+        treeNode_t * newLeft = CopySubTree(node->left);
         if (!newLeft) {
             free(newRoot);
             return NULL;
@@ -391,7 +367,61 @@ static void ReportStep(const treeNode_t * node) {
     step++;
 
     PrintDescription(reportStream, node);
-    // WriteFormula(reportStream, node);
+
+    fprintf(reportStream, "\\begin{equation*}\n");
+    WriteTexFormula(reportStream, node);
+    fprintf(reportStream, "\n\\end{equation*}\n");
+}
+
+static void WriteTexFormula(FILE * texStream, const treeNode_t * node) {
+
+    ASSERT(texStream);
+    ASSERT(node);
+
+    // bool IsPriority = false;
+    const bool isPriority = IsPriority(node);
+
+    fprintf(texStream, "{");
+    
+    if (!isPriority) fprintf(texStream, "(");
+
+    if (node->left) WriteTexFormula(texStream, node->left);
+    // else            fprintf(texStream, NULL_CHILD);
+    
+    PrintNodeValue(texStream, node);
+
+    if (node->right) WriteTexFormula(texStream, node->right);
+    // else             fprintf(texStream, NULL_CHILD);
+
+    if (!isPriority) fprintf(texStream, ")");
+
+    fprintf(texStream, "}");
+
+}
+
+static bool IsPriority(const treeNode_t * node) {
+
+    ASSERT(node);
+    if (!node->parent ||
+        node->parent->isFictitious) return true;
+    if (node->type != NODE_OP)      return true;
+
+    const OperationInfo * nodeOperInfo = GetOperationInfo(node->value.opVal);
+    if (!nodeOperInfo) return true;
+    const OperationInfo * parOperInfo  = GetOperationInfo(node->parent->value.opVal);
+    if (!parOperInfo) return true;
+
+    uint8_t parentPriority = parOperInfo->priority;
+    uint8_t nodePriority   = nodeOperInfo->priority;
+
+    if (nodePriority > parentPriority) return false;
+
+    if (nodePriority == parentPriority &&
+        node->parent->right == node &&
+        (node->parent->value.opVal == OP_SUB ||
+         node->parent->value.opVal == OP_DIV))  return false;
+
+    return true;
 }
 
 static void PrintDescription(FILE * reportStream, const treeNode_t * node) {

@@ -12,6 +12,7 @@ typedef err_t (* operationFunc)(constValue_t left,
 struct OperationInfo {
     const char * symbol;
     uint8_t nArgs;
+    uint8_t priority;
     operationFunc operation;
     const char * comment;
 };

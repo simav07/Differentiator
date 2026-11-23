@@ -6,6 +6,7 @@
 #include "tree_dump.h"
 #include "file_io.h"
 #include "operations.h"
+#include "variables.h"
 #include <getopt.h>
 
 // ---------------------------------------------------------------
@@ -14,7 +15,7 @@
 
 err_t StartDifferentiator(const char * database, const char * reportFile);
 
-struct treeNode_t * TakeDerivative(const treeNode_t * node);
+struct treeNode_t * TakeDerivative(const treeNode_t * node, varId_t diffId);
 
 err_t ComputeNode(const treeNode_t * node, constValue_t * result);
 

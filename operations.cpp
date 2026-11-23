@@ -23,11 +23,11 @@ const char * const OP_COMMENTS[OP_COUNT] = {
 
 static const struct OperationInfo OPERATIONS[OP_COUNT] = {
 
-    {.symbol = "ln", .nArgs = 1, .operation = CalcLn,  .comment = OP_COMMENTS[OP_LN]},
-    {.symbol = "+",  .nArgs = 2, .operation = CalcAdd, .comment = OP_COMMENTS[OP_ADD]},
-    {.symbol = "-",  .nArgs = 2, .operation = CalcSub, .comment = OP_COMMENTS[OP_SUB]},
-    {.symbol = "*",  .nArgs = 2, .operation = CalcMul, .comment = OP_COMMENTS[OP_MUL]},
-    {.symbol = "/",  .nArgs = 2, .operation = CalcDiv, .comment = OP_COMMENTS[OP_DIV]},
+    {.symbol = "ln", .nArgs = 1, .priority = 2, .operation = CalcLn,  .comment = OP_COMMENTS[OP_LN]},
+    {.symbol = "+",  .nArgs = 2, .priority = 4, .operation = CalcAdd, .comment = OP_COMMENTS[OP_ADD]},
+    {.symbol = "-",  .nArgs = 2, .priority = 4, .operation = CalcSub, .comment = OP_COMMENTS[OP_SUB]},
+    {.symbol = "*",  .nArgs = 2, .priority = 3, .operation = CalcMul, .comment = OP_COMMENTS[OP_MUL]},
+    {.symbol = "/",  .nArgs = 2, .priority = 3, .operation = CalcDiv, .comment = OP_COMMENTS[OP_DIV]},
 
 };
 
