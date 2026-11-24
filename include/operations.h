@@ -2,6 +2,7 @@
 #define OPERATIONS_H
 
 #include <stdint.h>
+#include <math.h>
 #include "tree.h"
 #include "errors.h"
 

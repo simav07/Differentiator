@@ -16,6 +16,7 @@
 
 */
 
+// TODO: how to collect constants like e, pi and etc
 
 static FILE * reportStream = NULL;
 static FILE * logStream    = NULL;
@@ -49,7 +50,7 @@ err_t StartDifferentiator(const char * database, const char * reportFile, varId_
     err_t ctorStat  = TreeCtor(&tree);
     IS_STAT_OK(ctorStat);
 
-    err_t restoreStat = RestoreTree(database, &tree);
+    err_t restoreStat = LoadTree(database, &tree);
     if (restoreStat != ERR_OK) {
         PRINT_DEBUG("ERROR OF RESTORE\n");
         TreeDtor(&tree);
@@ -141,7 +142,7 @@ struct treeNode_t * TakeDerivative(const treeNode_t * node, varId_t diffId) {
 
     BeginReportStep(reportStream, node);
 
-    treeNode_t * derivative = NULL;
+    treeNode_t * derivative = NULL; // TODO: check 
 
     switch (node->type) {
     
@@ -149,7 +150,7 @@ struct treeNode_t * TakeDerivative(const treeNode_t * node, varId_t diffId) {
 
         case (NODE_VAR):   derivative = DIF_VAR(node); break;
 
-        case (NODE_OP): {
+        case (NODE_OP): { // TODO: add a new field to the operation struct and get pointer
             switch (node->value.opVal) {
             
                 case (OP_ADD): derivative = DIF_ADD();  break;

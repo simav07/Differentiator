@@ -44,7 +44,7 @@ void PrintTreeInfix(FILE * stream, const treeNode_t * node) {
 
 }
 
-err_t RestoreTree(const char * filename, binTree * tree) {
+err_t LoadTree(const char * filename, binTree * tree) {
 
     ASSERT(filename);
     ASSERT(tree);

@@ -30,6 +30,7 @@ enum NODE_OPER {
     OP_SUB,
     OP_MUL,
     OP_DIV,
+    OP_DEG,
 
     OP_COUNT,
 };

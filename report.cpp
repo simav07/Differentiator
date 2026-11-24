@@ -49,7 +49,7 @@ void WriteTexFormula(FILE * texStream, const treeNode_t * node) {
     ASSERT(texStream);
     ASSERT(node);
 
-    // Specific formulas
+    // TODO: add functions for Dump like PrintDivTex()
     if (node->type == NODE_OP) {
         switch (node->value.opVal) {
 
@@ -58,12 +58,6 @@ void WriteTexFormula(FILE * texStream, const treeNode_t * node) {
             default: break;
         }
     }
-
-    /*
-    if (node->type == NODE_OP && node->value.opVal == OP_DIV) {
-        PrintDivTex(texStream, node);
-        return;
-    } */
 
     const bool isPriority = IsPriority(node);
 

@@ -1,7 +1,7 @@
 #include "include/diff.h"
 
 // TODO: flag --compileTex for compilation pdf after the ending of program
-// TODO: create file "report.cpp" with ReportOpen, ReportClose, WriteTexFormula, CompileReport.
+// TODO: dump with tablet of variables
 
 const char * PDF_REPORT_FOLDER = "pdf_report";
 

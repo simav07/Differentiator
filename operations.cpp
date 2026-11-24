@@ -5,7 +5,12 @@ static err_t CalcSub(constValue_t left, constValue_t right, constValue_t * resul
 static err_t CalcMul(constValue_t left, constValue_t right, constValue_t * result);
 static err_t CalcDiv(constValue_t left, constValue_t right, constValue_t * result);
 static err_t CalcLn(constValue_t left, constValue_t right, constValue_t * result);
+static err_t CalcDeg(constValue_t left, constValue_t right, constValue_t * result);
 
+struct DegreeRule {
+    const char * comment;
+    treeNode_t * (* differentiate)(const treeNode_t * node, varId_t diffId);
+};
 
 const char * const OP_COMMENTS[OP_COUNT] = {
     "Давайте продифференцируем простенькое выражение логарифма. ",
@@ -19,6 +24,8 @@ const char * const OP_COMMENTS[OP_COUNT] = {
 
     "Производную частного знает каждый уважающий себя выпускник старшей школы. "
     "Посчитаем отдельно чему равна производная числителя, знаменателя, подставим в формулу. ",
+
+    "Перед нами возведение в степень. Рассмотрим более детально основание и показатель степени. ",
 };
 
 static const struct OperationInfo OPERATIONS[OP_COUNT] = {
@@ -28,7 +35,7 @@ static const struct OperationInfo OPERATIONS[OP_COUNT] = {
     {.symbol = "-",  .nArgs = 2, .priority = 4, .operation = CalcSub, .comment = OP_COMMENTS[OP_SUB]},
     {.symbol = "*",  .nArgs = 2, .priority = 3, .operation = CalcMul, .comment = OP_COMMENTS[OP_MUL]},
     {.symbol = "/",  .nArgs = 2, .priority = 3, .operation = CalcDiv, .comment = OP_COMMENTS[OP_DIV]},
-
+    {.symbol = "^",  .nArgs = 2, .priority = 2, .operation = CalcDeg, .comment = OP_COMMENTS[OP_DEG]},
 };
 
 const struct OperationInfo * GetOperationInfo(enum NODE_OPER operNum) {
@@ -38,6 +45,10 @@ const struct OperationInfo * GetOperationInfo(enum NODE_OPER operNum) {
     if (OPERATIONS[operNum].symbol == NULL) return NULL;
 
     return &OPERATIONS[operNum];
+}
+
+treeNode_t * DiffDegreeConst() {
+
 }
 
 static err_t CalcAdd(constValue_t left, constValue_t right, constValue_t * result) {
@@ -86,6 +97,19 @@ static err_t CalcLn(constValue_t left, constValue_t right, constValue_t * result
     if (left <= 0.0) return ERR_COMPUTE;
 
     *result = log(left);
+
+    return ERR_OK;
+}
+
+
+
+static err_t CalcDeg(constValue_t left, constValue_t right, constValue_t * result) {
+
+    ASSERT(result);
+
+    // TODO: complite
+
+    *result = pow((float)left, (float)right);
 
     return ERR_OK;
 }
