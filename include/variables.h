@@ -3,7 +3,7 @@
 
 #include "tree.h"
 
-// typedef struct Variables * varTable_t;
+typedef struct Variables varTable_t;
 
 enum VarId {
 

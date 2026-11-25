@@ -9,13 +9,32 @@
 #include "variables.h"
 #include <getopt.h>
 
+struct DiffContext {
+
+    const treeNode_t * sourceRoot;
+
+    varId_t      diffId;
+    varTable_t * table;
+    err_t        error;
+
+    FILE * reportStream;
+    FILE * logStream;
+};
+
+const char * const FILE_DATABASE   = "default.txt";
+const char * const DEFAULT_OUTPUT  = "report.tex";
+
 // ---------------------------------------------------------------
 // Functions
 // ---------------------------------------------------------------
 
-err_t StartDifferentiator(const char * database, const char * reportFile, varId_t diffId);
+err_t DiffContextCtor(DiffContext * ctx, const binTree * tree,
+                      const char * reportFile, varId_t diffId);
+err_t DiffContextDtor(DiffContext * ctx);
 
-struct treeNode_t * TakeDerivative(const treeNode_t * node, varId_t diffId);
+err_t Differentiate(DiffContext * ctx);
+
+struct treeNode_t * TakeDerivative(const treeNode_t * node, const DiffContext * ctx);
 
 err_t ComputeNode(const treeNode_t * node, constValue_t * result);
 
@@ -26,9 +45,9 @@ err_t ArgvParser(int argc, char * argv[], const char ** readFrom, const char ** 
 //   Differentiate functions
 // ----------------------------------------------------------
 
-treeNode_t * DiffAdd(const treeNode_t * node, varId_t diffId);
-treeNode_t * DiffSub(const treeNode_t * node, varId_t diffId);
-treeNode_t * DiffMul(const treeNode_t * node, varId_t diffId);
-treeNode_t * DiffDiv(const treeNode_t * node, varId_t diffId);
+treeNode_t * DiffAdd(const treeNode_t * node, const DiffContext * ctx);
+treeNode_t * DiffSub(const treeNode_t * node, const DiffContext * ctx);
+treeNode_t * DiffMul(const treeNode_t * node, const DiffContext * ctx);
+treeNode_t * DiffDiv(const treeNode_t * node, const DiffContext * ctx);
 
 #endif

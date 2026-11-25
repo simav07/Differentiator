@@ -39,6 +39,7 @@ enum ERRORS {
     ERR_COMPUTE,
     ERR_DERIVATIVE,
     ERR_VALUE,
+    ERR_DIF_CTOR,
 
     END,
     CONTINUE,

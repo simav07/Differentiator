@@ -4,24 +4,9 @@
 #include "../include/variables.h"
 
 // TODO: fix report writing
-//          a) frac
-//          b) ?
-
-/* TODO: singleton
-
- int * SingletonInt() {
-     static int instance = 42;
-     return &instance;
- }
-
-*/
+//          make a lot of functions with their printing rules
 
 // TODO: how to collect constants like e, pi and etc
-
-static FILE * reportStream = NULL;
-static FILE * logStream    = NULL;
-
-static const char * const DEFAULT_OUTPUT = "report.tex";
 
 static treeElem_t MakeConstValue(constValue_t value);
 static treeElem_t MakeVariableValue(varId_t value);
@@ -34,12 +19,49 @@ static err_t CalcOperationResult(enum NODE_OPER type, constValue_t leftResult,
 static struct treeNode_t * CopySubTree(treeNode_t * node);
 
 static struct treeNode_t * MakeDifNode(enum NODE_TYPES type, treeElem_t value,
-                                       treeNode_t * left, treeNode_t * right);
+                                       treeNode_t * left, treeNode_t * right,
+                                       const DiffContext * ctx);
 
 
+err_t DiffContextCtor(DiffContext * ctx, const binTree * tree,
+                      const char * reportFile, varId_t diffId) {
 
-err_t StartDifferentiator(const char * database, const char * reportFile, varId_t diffId) {
+    ASSERT(tree);
+    ASSERT(tree->ficPointer);
+    ASSERT(ctx);
+    ASSERT(IsIdPossible(diffId));
 
+    err_t htmlStat = PrepareHTML(&ctx->logStream);
+    IS_STAT_OK(htmlStat);
+
+    err_t reportStat = ReportOpen(&ctx->reportStream,
+                                 (reportFile == NULL) ?
+                                    DEFAULT_OUTPUT : reportFile);
+    IS_STAT_OK(reportStat);
+
+    ctx->sourceRoot = tree->ficPointer->left;
+    ctx->diffId     = diffId;
+
+    return ERR_OK;
+}
+
+err_t DiffContextDtor(DiffContext * ctx) {
+
+    fclose(ctx->logStream);
+    fclose(ctx->reportStream);
+    fclose(ctx->logStream);
+
+    err_t closeStat = ReportClose(ctx->reportStream);
+    IS_STAT_OK(closeStat);
+
+    return ERR_OK;
+}
+
+err_t Differentiate(DiffContext * ctx) {
+
+    ASSERT(ctx);
+
+    /*
     ASSERT(database);
     // ReportFile may be NULL
 
@@ -70,23 +92,18 @@ err_t StartDifferentiator(const char * database, const char * reportFile, varId_
 
     binTree diffTree = {};
     err_t diffStat   = TreeCtor(&diffTree);
-    IS_STAT_OK(diffStat);
+    IS_STAT_OK(diffStat); */
 
-    treeNode_t * newDerivative = TakeDerivative(tree.ficPointer->left, diffId);
+    treeNode_t * newDerivative = TakeDerivative(ctx->sourceRoot, ctx);
     if (!newDerivative) return ERR_DERIVATIVE;
-    IS_STAT_OK(AttachLeft(diffTree.ficPointer, newDerivative));
+
+    // TODO: what I should return?
+
+    // IS_STAT_OK(AttachLeft(diffTree.ficPointer, newDerivative));
+
     
-    constValue_t result = 0;
-    IS_STAT_OK(ComputeNode(diffTree.ficPointer->left, &result));
-    printf("Result: %lg\n", result);
-
-    TreeDump(logStream, diffTree.ficPointer); // TODO: huinya
-
-    err_t closeStat = ReportClose(reportStream);
-    IS_STAT_OK(closeStat);
-
-    fclose(logStream);
-    TreeDtor(&tree);
+//
+    // TreeDtor(&tree);
 
     return ERR_OK;
 }
@@ -98,25 +115,25 @@ err_t StartDifferentiator(const char * database, const char * reportFile, varId_
 #define N_LEFT  ((node->left))
 #define N_RIGHT ((node->right))
 
-#define DIF_DL (TakeDerivative(N_LEFT, diffId))
-#define DIF_DR (TakeDerivative(N_RIGHT, diffId))
+#define DIF_DL (TakeDerivative(N_LEFT,  ctx))
+#define DIF_DR (TakeDerivative(N_RIGHT, ctx))
 
 #define COPY_DL (CopySubTree(N_LEFT))
 #define COPY_DR (CopySubTree(N_RIGHT))
 
-#define DO_MUL(left, right) (MakeDifNode(NODE_OP, MakeOperValue(OP_MUL), left, right))
-#define DO_DIV(left, right) (MakeDifNode(NODE_OP, MakeOperValue(OP_DIV), left, right))
-#define DO_SUB(left, right) (MakeDifNode(NODE_OP, MakeOperValue(OP_SUB), left, right))
-#define DO_ADD(left, right) (MakeDifNode(NODE_OP, MakeOperValue(OP_ADD), left, right))
+#define DO_MUL(left, right) (MakeDifNode(NODE_OP, MakeOperValue(OP_MUL), left, right, ctx))
+#define DO_DIV(left, right) (MakeDifNode(NODE_OP, MakeOperValue(OP_DIV), left, right, ctx))
+#define DO_SUB(left, right) (MakeDifNode(NODE_OP, MakeOperValue(OP_SUB), left, right, ctx))
+#define DO_ADD(left, right) (MakeDifNode(NODE_OP, MakeOperValue(OP_ADD), left, right, ctx))
 
-#define DIF_CONST(val)  (MakeDifNode(NODE_CONST, MakeConstValue(val), NULL, NULL))
-#define DIF_VAR(node)   (DIF_CONST(((node->value.varVal == diffId) ? 1 : 0)))
+#define DIF_CONST(val)  (MakeDifNode(NODE_CONST, MakeConstValue(val), NULL, NULL, ctx))
+#define DIF_VAR(node)   (DIF_CONST(((node->value.varVal == ctx->diffId) ? 1 : 0)))
 
-#define DIF_ADD()       (MakeDifNode(NODE_OP,    MakeOperValue(OP_ADD), DIF_DL, DIF_DR))
-#define DIF_SUB()       (MakeDifNode(NODE_OP,    MakeOperValue(OP_SUB), DIF_DL, DIF_DR))
+#define DIF_ADD()       (MakeDifNode(NODE_OP,    MakeOperValue(OP_ADD), DIF_DL, DIF_DR, ctx))
+#define DIF_SUB()       (MakeDifNode(NODE_OP,    MakeOperValue(OP_SUB), DIF_DL, DIF_DR, ctx))
 
 #define DIF_MUL() (MakeDifNode( NODE_OP, MakeOperValue(OP_ADD), \
-                                DO_MUL(DIF_DL, COPY_DR), DO_MUL(COPY_DL, DIF_DR) ))
+                                DO_MUL(DIF_DL, COPY_DR), DO_MUL(COPY_DL, DIF_DR), ctx ))
 
 #define DIF_DIV() (DO_DIV (                                                    \
                     DO_SUB( DO_MUL(DIF_DL, COPY_DR), DO_MUL(COPY_DL, DIF_DR) ),\
@@ -128,10 +145,11 @@ err_t StartDifferentiator(const char * database, const char * reportFile, varId_
 //   Differentiate functions
 // ------------------------------------------------------------------
 
-treeNode_t * DiffAdd(const treeNode_t * node, varId_t diffId) {
+treeNode_t * DiffAdd(const treeNode_t * node, const DiffContext * ctx) {
 
     ASSERT(node);
-    ASSERT(IsIdPossible(diffId));
+    ASSERT(ctx);
+    ASSERT(IsIdPossible(ctx->diffId));
 
     treeNode_t * diffLeft  = DIF_DL;
     treeNode_t * diffRight = DIF_DR;
@@ -139,10 +157,11 @@ treeNode_t * DiffAdd(const treeNode_t * node, varId_t diffId) {
     return DO_ADD(diffLeft, diffRight);
 }
 
-treeNode_t * DiffSub(const treeNode_t * node, varId_t diffId) {
+treeNode_t * DiffSub(const treeNode_t * node, const DiffContext * ctx) {
 
     ASSERT(node);
-    ASSERT(IsIdPossible(diffId));
+    ASSERT(ctx);
+    ASSERT(IsIdPossible(ctx->diffId));
 
     treeNode_t * diffLeft  = DIF_DL;
     treeNode_t * diffRight = DIF_DR;
@@ -150,10 +169,11 @@ treeNode_t * DiffSub(const treeNode_t * node, varId_t diffId) {
     return DO_SUB(diffLeft, diffRight);
 }
 
-treeNode_t * DiffMul(const treeNode_t * node, varId_t diffId) {
+treeNode_t * DiffMul(const treeNode_t * node, const DiffContext * ctx) {
 
     ASSERT(node);
-    ASSERT(IsIdPossible(diffId));
+    ASSERT(ctx);
+    ASSERT(IsIdPossible(ctx->diffId));
 
     treeNode_t * diffLeft  = DIF_DL;
     treeNode_t * diffRight = DIF_DR;
@@ -162,10 +182,11 @@ treeNode_t * DiffMul(const treeNode_t * node, varId_t diffId) {
                    DO_MUL(COPY_DL, diffRight) );
 }
 
-treeNode_t * DiffDiv(const treeNode_t * node, varId_t diffId) {
+treeNode_t * DiffDiv(const treeNode_t * node, const DiffContext * ctx) {
 
     ASSERT(node);
-    ASSERT(IsIdPossible(diffId));
+    ASSERT(ctx);
+    ASSERT(IsIdPossible(ctx->diffId));
 
     if (node->type == NODE_CONST && node->value.constVal == 0) {
         // expression->error = ERR_DIV_NULL;
@@ -184,28 +205,30 @@ treeNode_t * DiffDiv(const treeNode_t * node, varId_t diffId) {
 
 /*
 
-struct Expression {
+struct DiffContext {
 
-    treeNode_t * node;
     varId_t      diffId;
     varTable_t * table;
     err_t        error;
 
+    FILE * reportStream;
+    FILE * logStream;
 };
 
 */
 
 //!  Main function for getting a derivative of some math function
-// TODO: TakeDerivative(expression)
-struct treeNode_t * TakeDerivative(const treeNode_t * node, varId_t diffId) {
+// TODO: TakeDerivative(treeNode_t * node, const DiffContext * ctx);
+struct treeNode_t * TakeDerivative(const treeNode_t * node, const DiffContext * ctx) {
 
     ASSERT(node);
-    ASSERT(IsIdPossible(diffId));
+    ASSERT(ctx);
+    ASSERT(IsIdPossible(ctx->diffId));
 
-    HTML_MESSAGE(logStream, "The current subtree for differentiation:");
-    DIF_LOGGING(logStream, node);
+    HTML_MESSAGE(ctx->logStream, "The current subtree for differentiation:");
+    DIF_LOGGING(ctx->logStream, node);
 
-    BeginReportStep(reportStream, node);
+    BeginReportStep(ctx->reportStream, node);
 
     treeNode_t * derivative = NULL;
 
@@ -220,7 +243,7 @@ struct treeNode_t * TakeDerivative(const treeNode_t * node, varId_t diffId) {
             const OperationInfo * operInfo = GetOperationInfo(node->value.opVal);
             if (!operInfo || !operInfo->differentiate) break;
 
-            treeNode_t * newDerivative = operInfo->differentiate(node, diffId);
+            treeNode_t * newDerivative = operInfo->differentiate(node, ctx);
             // if (expression->error != ERR_OK) printf("Error description");
 
             derivative = newDerivative;
@@ -249,7 +272,7 @@ struct treeNode_t * TakeDerivative(const treeNode_t * node, varId_t diffId) {
     if (!derivative) return NULL;
 
     // ReportStep(reportStream, node, derivative);
-    EndReportStep(reportStream, node, derivative);
+    EndReportStep(ctx->reportStream, node, derivative);
 
     return derivative;
 }
@@ -379,7 +402,10 @@ static treeElem_t MakeOperValue(operValue_t value) {
 static struct treeNode_t * MakeDifNode( enum NODE_TYPES type,
                                         treeElem_t value,
                                         treeNode_t * left,
-                                        treeNode_t * right ) {
+                                        treeNode_t * right,
+                                        const DiffContext * ctx ) {
+
+    ASSERT(ctx);
 
     treeNode_t * newNode = CreateNode(type, value);
     if (!newNode) return NULL;
@@ -391,8 +417,8 @@ static struct treeNode_t * MakeDifNode( enum NODE_TYPES type,
     if (left)  left->parent  = newNode;
     if (right) right->parent = newNode;
 
-    HTML_MESSAGE(logStream, "The new differs node is:");
-    DIF_LOGGING(logStream, newNode);
+    HTML_MESSAGE(ctx->logStream, "The new differs node is:");
+    DIF_LOGGING(ctx->logStream, newNode);
     
     return newNode;
 }

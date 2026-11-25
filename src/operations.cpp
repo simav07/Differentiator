@@ -10,7 +10,7 @@ static err_t CalcDeg(constValue_t left, constValue_t right, constValue_t * resul
 
 struct DegreeRule {
     const char * comment;
-    treeNode_t * (* differentiate)(const treeNode_t * node, varId_t diffId);
+    treeNode_t * (* differentiate)(const treeNode_t * node, const DiffContext * ctx);
 };
 
 const char * const OP_COMMENTS[OP_COUNT] = {
