@@ -16,6 +16,9 @@ void EndReportStep(FILE * reportStream, const treeNode_t * source, const treeNod
 
 void WriteTexFormula(FILE * texStream, const treeNode_t * node);
 
+void PrintInfix(FILE * texStream, const treeNode_t * node);
+void PrintDiv(FILE * texStream, const treeNode_t * node);
+
 void ReportStep(FILE * reportStream, const treeNode_t * source,
                  const treeNode_t * derivative);
 

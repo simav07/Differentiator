@@ -1,5 +1,6 @@
 #include "../include/operations.h"
 #include "../include/diff.h"
+#include "../include/report.h"
 
 static err_t CalcAdd(constValue_t left, constValue_t right, constValue_t * result);
 static err_t CalcSub(constValue_t left, constValue_t right, constValue_t * result);
@@ -32,22 +33,21 @@ const char * const OP_COMMENTS[OP_COUNT] = {
 static const struct OperationInfo OPERATIONS[OP_COUNT] = {
 
     {.symbol = "ln", .nArgs = 1, .priority = 2, .differentiate = NULL,
-        .operation = CalcLn,  .comment = OP_COMMENTS[OP_LN]},
-    
+     .operation = CalcLn, .texRule = NULL, .comment = OP_COMMENTS[OP_LN]},
     {.symbol = "+",  .nArgs = 2, .priority = 4, .differentiate = DiffAdd,
-        .operation = CalcAdd, .comment = OP_COMMENTS[OP_ADD]},
+     .operation = CalcAdd, .texRule = PrintInfix, .comment = OP_COMMENTS[OP_ADD]},
 
     {.symbol = "-",  .nArgs = 2, .priority = 4, .differentiate = DiffSub, 
-        .operation = CalcSub, .comment = OP_COMMENTS[OP_SUB]},
+     .operation = CalcSub, .texRule = PrintInfix, .comment = OP_COMMENTS[OP_SUB]},
 
     {.symbol = "*",  .nArgs = 2, .priority = 3, .differentiate = DiffMul,
-        .operation = CalcMul, .comment = OP_COMMENTS[OP_MUL]},
+     .operation = CalcMul, .texRule = PrintInfix, .comment = OP_COMMENTS[OP_MUL]},
     
     {.symbol = "/",  .nArgs = 2, .priority = 3, .differentiate = DiffDiv,
-        .operation = CalcDiv, .comment = OP_COMMENTS[OP_DIV]},
+     .operation = CalcDiv, .texRule = PrintDiv, .comment = OP_COMMENTS[OP_DIV]},
     
     {.symbol = "^",  .nArgs = 2, .priority = 2, .differentiate = NULL, 
-        .operation = CalcDeg, .comment = OP_COMMENTS[OP_DEG]},
+     .operation = CalcDeg, .texRule = NULL, .comment = OP_COMMENTS[OP_DEG]},
 };
 
 const struct OperationInfo * GetOperationInfo(operValue_t operNum) {

@@ -47,14 +47,17 @@ err_t DiffContextCtor(DiffContext * ctx, const binTree * tree,
 
 err_t DiffContextDtor(DiffContext * ctx) {
 
-    fclose(ctx->logStream);
-    fclose(ctx->reportStream);
-    fclose(ctx->logStream);
+    ASSERT(ctx);
+
+    err_t logStat = ERR_OK;
+    if (ctx->logStream && fclose(ctx->logStream) != 0) logStat = ERR_FILEWRITE;
+    ctx->logStream = NULL;
 
     err_t closeStat = ReportClose(ctx->reportStream);
+    ctx->reportStream = NULL;
     IS_ERR_OK(closeStat);
 
-    return ERR_OK;
+    return logStat;
 }
 
 err_t Differentiate(DiffContext * ctx, binTree * result) {
@@ -213,21 +216,6 @@ struct treeNode_t * TakeDerivative(const treeNode_t * node, const DiffContext * 
             // if (expression->error != ERR_OK) printf("Error description");
 
             derivative = newDerivative;
-
-            /*
-            switch (node->value.opVal) {
-            
-                case (OP_ADD): derivative = DIF_ADD();  break;
-
-                case (OP_SUB): derivative = DIF_SUB();  break;
-
-                case (OP_MUL): derivative = DIF_MUL(); break;
-
-                case (OP_DIV): derivative = DIF_DIV(); break;
-
-                default: break;
-            }
-            */
 
             break; 
         }
