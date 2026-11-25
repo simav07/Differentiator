@@ -1,7 +1,7 @@
-#include "include/diff.h"
-#include "include/report.h"
-#include "include/log.h"
-#include "include/variables.h"
+#include "../include/diff.h"
+#include "../include/report.h"
+#include "../include/log.h"
+#include "../include/variables.h"
 
 // TODO: fix report writing
 //          a) frac
@@ -115,14 +115,6 @@ err_t StartDifferentiator(const char * database, const char * reportFile, varId_
 #define DIF_ADD()       (MakeDifNode(NODE_OP,    MakeOperValue(OP_ADD), DIF_DL, DIF_DR))
 #define DIF_SUB()       (MakeDifNode(NODE_OP,    MakeOperValue(OP_SUB), DIF_DL, DIF_DR))
 
-/*
-#define DIF_MUL(left, right) MakeDifNode(NODE_OP, MakeOperValue(OP_ADD), \
-                                          MakeDifNode(NODE_OP, MakeOperValue(OP_MUL), \
-                                                               TakeDerivative(left, diffId), CopySubTree(right)), \
-                                          MakeDifNode(NODE_OP, MakeOperValue(OP_MUL), \
-                                                               CopySubTree(left), TakeDerivative(right, diffId)))
-*/
-
 #define DIF_MUL() (MakeDifNode( NODE_OP, MakeOperValue(OP_ADD), \
                                 DO_MUL(DIF_DL, COPY_DR), DO_MUL(COPY_DL, DIF_DR) ))
 
@@ -132,6 +124,79 @@ err_t StartDifferentiator(const char * database, const char * reportFile, varId_
                   )                                                            \
                 )
 
+// ------------------------------------------------------------------
+//   Differentiate functions
+// ------------------------------------------------------------------
+
+treeNode_t * DiffAdd(const treeNode_t * node, varId_t diffId) {
+
+    ASSERT(node);
+    ASSERT(IsIdPossible(diffId));
+
+    treeNode_t * diffLeft  = DIF_DL;
+    treeNode_t * diffRight = DIF_DR;
+
+    return DO_ADD(diffLeft, diffRight);
+}
+
+treeNode_t * DiffSub(const treeNode_t * node, varId_t diffId) {
+
+    ASSERT(node);
+    ASSERT(IsIdPossible(diffId));
+
+    treeNode_t * diffLeft  = DIF_DL;
+    treeNode_t * diffRight = DIF_DR;
+
+    return DO_SUB(diffLeft, diffRight);
+}
+
+treeNode_t * DiffMul(const treeNode_t * node, varId_t diffId) {
+
+    ASSERT(node);
+    ASSERT(IsIdPossible(diffId));
+
+    treeNode_t * diffLeft  = DIF_DL;
+    treeNode_t * diffRight = DIF_DR;
+
+    return DO_ADD( DO_MUL(diffLeft, COPY_DR),
+                   DO_MUL(COPY_DL, diffRight) );
+}
+
+treeNode_t * DiffDiv(const treeNode_t * node, varId_t diffId) {
+
+    ASSERT(node);
+    ASSERT(IsIdPossible(diffId));
+
+    if (node->type == NODE_CONST && node->value.constVal == 0) {
+        // expression->error = ERR_DIV_NULL;
+        return NULL; // TODO: delete return from here
+    }
+
+    treeNode_t * diffLeft  = DIF_DL;
+    treeNode_t * diffRight = DIF_DR;
+
+    return (DO_DIV (                                                 
+                DO_SUB( DO_MUL(diffLeft, COPY_DR), DO_MUL(COPY_DL, diffRight) ),
+                DO_MUL( COPY_DR, COPY_DR ) // TODO: degree ^ 2                                 
+                )                                                            
+            );
+}
+
+/*
+
+struct Expression {
+
+    treeNode_t * node;
+    varId_t      diffId;
+    varTable_t * table;
+    err_t        error;
+
+};
+
+*/
+
+//!  Main function for getting a derivative of some math function
+// TODO: TakeDerivative(expression)
 struct treeNode_t * TakeDerivative(const treeNode_t * node, varId_t diffId) {
 
     ASSERT(node);
@@ -142,7 +207,7 @@ struct treeNode_t * TakeDerivative(const treeNode_t * node, varId_t diffId) {
 
     BeginReportStep(reportStream, node);
 
-    treeNode_t * derivative = NULL; // TODO: check 
+    treeNode_t * derivative = NULL;
 
     switch (node->type) {
     
@@ -150,7 +215,17 @@ struct treeNode_t * TakeDerivative(const treeNode_t * node, varId_t diffId) {
 
         case (NODE_VAR):   derivative = DIF_VAR(node); break;
 
-        case (NODE_OP): { // TODO: add a new field to the operation struct and get pointer
+        case (NODE_OP): {
+
+            const OperationInfo * operInfo = GetOperationInfo(node->value.opVal);
+            if (!operInfo || !operInfo->differentiate) break;
+
+            treeNode_t * newDerivative = operInfo->differentiate(node, diffId);
+            // if (expression->error != ERR_OK) printf("Error description");
+
+            derivative = newDerivative;
+
+            /*
             switch (node->value.opVal) {
             
                 case (OP_ADD): derivative = DIF_ADD();  break;
@@ -159,12 +234,13 @@ struct treeNode_t * TakeDerivative(const treeNode_t * node, varId_t diffId) {
 
                 case (OP_MUL): derivative = DIF_MUL(); break;
 
-                case (OP_DIV): derivative = DIF_DIV(); break;    
+                case (OP_DIV): derivative = DIF_DIV(); break;
 
                 default: break;
             }
+            */
 
-            break;
+            break; 
         }
 
         default: break;

@@ -1,7 +1,7 @@
-#include "include/tree_io.h"
-#include "include/file_io.h"
-#include "include/operations.h"
-#include "include/variables.h"
+#include "../include/tree_io.h"
+#include "../include/file_io.h"
+#include "../include/operations.h"
+#include "../include/variables.h"
 
 static enum NODE_TYPES GetOperatorType(const char * operBuffer);
 static err_t GetConstValue(const char * operBuffer, constValue_t * newValue);

@@ -1,4 +1,4 @@
-#include "include/variables.h"
+#include "../include/variables.h"
 
 static const char * const VAR_NAMES[VAR_COUNT] {
     "x",
@@ -13,7 +13,6 @@ static struct Variable DIF_VARIABLES[VAR_COUNT] {
     {.id = ID_Z, .name = VAR_NAMES[ID_Z], .value = 0},
 
 };
-
 
 err_t GetVarValue(varId_t id, constValue_t * value) {
 

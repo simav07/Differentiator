@@ -1,4 +1,4 @@
-#include "include/tree_dump.h"
+#include "../include/tree_dump.h"
 
 #include <time.h>
 #include <direct.h>

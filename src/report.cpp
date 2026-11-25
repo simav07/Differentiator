@@ -1,6 +1,6 @@
-#include "include/report.h"
-#include "include/tree_io.h"
-#include "include/operations.h"
+#include "../include/report.h"
+#include "../include/tree_io.h"
+#include "../include/operations.h"
 
 static bool IsPriority(const treeNode_t * node);
 static bool MaySkipReport(const treeNode_t * node);

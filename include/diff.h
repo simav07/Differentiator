@@ -22,4 +22,13 @@ err_t ComputeNode(const treeNode_t * node, constValue_t * result);
 err_t ArgvParser(int argc, char * argv[], const char ** readFrom, const char ** writeTo,
                  varId_t * diffId);
 
+// ----------------------------------------------------------
+//   Differentiate functions
+// ----------------------------------------------------------
+
+treeNode_t * DiffAdd(const treeNode_t * node, varId_t diffId);
+treeNode_t * DiffSub(const treeNode_t * node, varId_t diffId);
+treeNode_t * DiffMul(const treeNode_t * node, varId_t diffId);
+treeNode_t * DiffDiv(const treeNode_t * node, varId_t diffId);
+
 #endif
