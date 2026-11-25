@@ -32,12 +32,12 @@ err_t DiffContextCtor(DiffContext * ctx, const binTree * tree,
     ASSERT(IsIdPossible(diffId));
 
     err_t htmlStat = PrepareHTML(&ctx->logStream);
-    IS_STAT_OK(htmlStat);
+    IS_ERR_OK(htmlStat);
 
     err_t reportStat = ReportOpen(&ctx->reportStream,
                                  (reportFile == NULL) ?
                                     DEFAULT_OUTPUT : reportFile);
-    IS_STAT_OK(reportStat);
+    IS_ERR_OK(reportStat);
 
     ctx->sourceRoot = tree->ficPointer->left;
     ctx->diffId     = diffId;
@@ -52,58 +52,24 @@ err_t DiffContextDtor(DiffContext * ctx) {
     fclose(ctx->logStream);
 
     err_t closeStat = ReportClose(ctx->reportStream);
-    IS_STAT_OK(closeStat);
+    IS_ERR_OK(closeStat);
 
     return ERR_OK;
 }
 
-err_t Differentiate(DiffContext * ctx) {
+err_t Differentiate(DiffContext * ctx, binTree * result) {
 
     ASSERT(ctx);
-
-    /*
-    ASSERT(database);
-    // ReportFile may be NULL
-
-    // TODO: TXLib nightmare
-    // TODO: --deepseek, tokens, one time password, ограничить глубину поиска
-
-    binTree tree = {};
-    err_t ctorStat  = TreeCtor(&tree);
-    IS_STAT_OK(ctorStat);
-
-    err_t restoreStat = LoadTree(database, &tree);
-    if (restoreStat != ERR_OK) {
-        PRINT_DEBUG("ERROR OF RESTORE\n");
-        TreeDtor(&tree);
-        return ERR_RESTORE;
-    }
-
-    err_t htmlStat = PrepareHTML(&logStream);
-    if (htmlStat != ERR_OK) {
-        TreeDtor(&tree);
-        return htmlStat;
-    }
-
-    err_t reportStat = ReportOpen(&reportStream, 
-                                 (reportFile == NULL) ? 
-                                    DEFAULT_OUTPUT : reportFile);
-    IS_STAT_OK(reportStat);
-
-    binTree diffTree = {};
-    err_t diffStat   = TreeCtor(&diffTree);
-    IS_STAT_OK(diffStat); */
+    ASSERT(result);
+    ASSERT(result->ficPointer);
 
     treeNode_t * newDerivative = TakeDerivative(ctx->sourceRoot, ctx);
     if (!newDerivative) return ERR_DERIVATIVE;
 
-    // TODO: what I should return?
+    if (AttachLeft(result->ficPointer, newDerivative) != ERR_OK)
+        return ERR_ATTACH;
 
-    // IS_STAT_OK(AttachLeft(diffTree.ficPointer, newDerivative));
-
-    
-//
-    // TreeDtor(&tree);
+    IS_ERR_OK(TreeVerify(result));
 
     return ERR_OK;
 }
@@ -283,7 +249,7 @@ err_t ComputeNode(const treeNode_t * node, constValue_t * result) {
     ASSERT(result);
 
     err_t verifyStat = NodeVerify(node);
-    IS_STAT_OK(verifyStat);
+    IS_ERR_OK(verifyStat);
 
     treeNode_t * left  = node->left;
     treeNode_t * right = node->right;
@@ -302,16 +268,16 @@ err_t ComputeNode(const treeNode_t * node, constValue_t * result) {
         // if (node->left && node->right)
         constValue_t leftResult = 0;
         err_t leftStat = ComputeNode(left, &leftResult);
-        IS_STAT_OK(leftStat);
+        IS_ERR_OK(leftStat);
 
         constValue_t rightResult = 0;
         err_t rightStat = ComputeNode(right, &rightResult);
-        IS_STAT_OK(rightStat);
+        IS_ERR_OK(rightStat);
 
         constValue_t newResult = 0;
         err_t calcStat = CalcOperationResult(node->value.opVal, leftResult,
                                              rightResult, &newResult);
-        IS_STAT_OK(calcStat);
+        IS_ERR_OK(calcStat);
         *result = newResult;
 
         return ERR_OK;
@@ -333,7 +299,7 @@ static err_t CalcOperationResult(enum NODE_OPER type,
 
     constValue_t newResult = 0;
     err_t calcStat = oper->operation(leftResult, rightResult, &newResult);
-    IS_STAT_OK(calcStat);
+    IS_ERR_OK(calcStat);
 
     *result = newResult;
 
@@ -365,7 +331,7 @@ err_t ArgvParser(int argc, char * argv[], const char ** readFrom, const char ** 
             case ('o'): *writeTo  = optarg; break;
             case ('v'): {
                 err_t findStat = FindVarId(optarg, diffId);
-                IS_STAT_OK(findStat);
+                IS_ERR_OK(findStat);
                 break;
             }
             default: return ERR_INPUT;

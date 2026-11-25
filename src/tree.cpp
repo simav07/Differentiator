@@ -37,7 +37,7 @@ static err_t VerifySubTree(const treeNode_t * node) {
 
     // Check parent links before descending: a cycle or shared child breaks them.
     err_t verifyStat = NodeVerify(node);
-    IS_STAT_OK(verifyStat);
+    IS_ERR_OK(verifyStat);
 
     if (node->type == NODE_OP) {
         const OperationInfo * oper = GetOperationInfo(node->value.opVal);
@@ -46,7 +46,7 @@ static err_t VerifySubTree(const treeNode_t * node) {
     } else if (node->left || node->right) return ERR_CHILDS;
 
     err_t leftStat = VerifySubTree(node->left);
-    IS_STAT_OK(leftStat);
+    IS_ERR_OK(leftStat);
     return VerifySubTree(node->right);
 }
 
@@ -57,7 +57,7 @@ err_t TreeVerify(const binTree * tree) {
     if (!IsPoison(tree->ficPointer->type)) return ERR_SET_DATA;
 
     err_t verifyStat = NodeVerify(tree->ficPointer);
-    IS_STAT_OK(verifyStat);
+    IS_ERR_OK(verifyStat);
     return VerifySubTree(tree->ficPointer->left);
 }
 
@@ -146,7 +146,7 @@ err_t AttachLeft(treeNode_t * parent, treeNode_t * child) {
     
     if (parent->left != NULL)  return ERR_OCCUPIED_PARENT;
     err_t attachStat = CheckAttachPossibility(parent, child);
-    IS_STAT_OK(attachStat);
+    IS_ERR_OK(attachStat);
 
     parent->left  = child;
     child->parent = parent;
@@ -162,7 +162,7 @@ err_t AttachRight(treeNode_t * parent, treeNode_t * child) {
 
     if (parent->right != NULL)  return ERR_OCCUPIED_PARENT;
     err_t attachStat = CheckAttachPossibility(parent, child);
-    IS_STAT_OK(attachStat);
+    IS_ERR_OK(attachStat);
 
     parent->right  = child;
     child->parent = parent;
@@ -200,16 +200,16 @@ err_t DeleteSubTree(treeNode_t * node) {
 
     if (left) {
         err_t unlinkStat = UnlinkSubTree(left);
-        IS_STAT_OK(unlinkStat);
+        IS_ERR_OK(unlinkStat);
         err_t delStat    = DeleteSubTree(left);
-        IS_STAT_OK(delStat);
+        IS_ERR_OK(delStat);
     }
 
     if (right) {
         err_t unlinkStat = UnlinkSubTree(right);
-        IS_STAT_OK(unlinkStat);
+        IS_ERR_OK(unlinkStat);
         err_t delStat    = DeleteSubTree(right);
-        IS_STAT_OK(delStat);
+        IS_ERR_OK(delStat);
     }
     free(node);
 
@@ -221,7 +221,7 @@ err_t UnlinkSubTree(treeNode_t * node) {
     ASSERT(node);
     if (node->parent == NULL) return ERR_UNLINK;
     err_t verifyStat = NodeVerify(node);
-    IS_STAT_OK(verifyStat);
+    IS_ERR_OK(verifyStat);
     
     if (node->parent->left  == node) node->parent->left  = NULL;
     if (node->parent->right == node) node->parent->right = NULL;

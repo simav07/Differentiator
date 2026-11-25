@@ -57,7 +57,7 @@ err_t LoadTree(const char * filename, binTree * tree) {
 
     char * buffer  = NULL;
     err_t fillStat = FillOrderDataBuffer(filename, &buffer);
-    IS_STAT_OK(fillStat);
+    IS_ERR_OK(fillStat);
 
     const char * cursor = buffer;
 
@@ -192,7 +192,7 @@ err_t SetNodeData(const char * operBuffer, enum NODE_TYPES * type, treeElem_t * 
         case (NODE_CONST): {
             constValue_t newValue = 0;
             err_t getStat = GetConstValue(operBuffer, &newValue);
-            IS_STAT_OK(getStat);
+            IS_ERR_OK(getStat);
             newData.constVal = newValue;
             break;
         }
@@ -200,7 +200,7 @@ err_t SetNodeData(const char * operBuffer, enum NODE_TYPES * type, treeElem_t * 
         case (NODE_VAR): {
             varId_t newValue = 0;
             err_t getStat = FindVarId(operBuffer, &newValue);
-            IS_STAT_OK(getStat);
+            IS_ERR_OK(getStat);
             newData.varVal = newValue;
             break;
         }
@@ -208,7 +208,7 @@ err_t SetNodeData(const char * operBuffer, enum NODE_TYPES * type, treeElem_t * 
         case (NODE_OP): {
             operValue_t newValue = OP_ADD;
             err_t getStat = GetOperValue(operBuffer, &newValue);
-            IS_STAT_OK(getStat);
+            IS_ERR_OK(getStat);
             newData.opVal = newValue;
             break;
         }

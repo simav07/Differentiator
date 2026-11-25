@@ -20,7 +20,7 @@
 #define PRINT_DEBUG(format, ...) (void)0
 #endif
 
-#define IS_STAT_OK(status)  do {                                        \
+#define IS_ERR_OK(status)  do {                                        \
                                 if (status != ERR_OK) {                 \
                                     PRINT_DEBUG("File: %s:%d\nERROR: %d\n", __FILE__, __LINE__, status); \
                                     return status;                      \

@@ -68,7 +68,7 @@ static err_t CollectNodes(const treeNode_t * node, nodeArray_t * nodes) {
     ASSERT(nodes);
 
     err_t addStat = AddDumpNode(nodes, node);
-    IS_STAT_OK(addStat);
+    IS_ERR_OK(addStat);
 
     for (size_t i = 0; i < nodes->size; i++) {
 
@@ -76,9 +76,9 @@ static err_t CollectNodes(const treeNode_t * node, nodeArray_t * nodes) {
         const treeNode_t * right = nodes->data[i]->right;
 
         addStat = AddDumpNode(nodes, left);
-        IS_STAT_OK(addStat);
+        IS_ERR_OK(addStat);
         addStat = AddDumpNode(nodes, right);
-        IS_STAT_OK(addStat);
+        IS_ERR_OK(addStat);
     }
 
     return ERR_OK;
@@ -107,7 +107,7 @@ err_t PrepareHTML(FILE ** stream) {
     if (printStat < 0 || (size_t)printStat >= sizeof(reportName)) return ERR_SNPRINTF;
 
     err_t pathStat = GetPicturePath("graphs", reportName, pictureFolder, sizeof(pictureFolder));
-    IS_STAT_OK(pathStat);
+    IS_ERR_OK(pathStat);
     if (_mkdir(pictureFolder) != 0) return ERR_HTML;
 
     char htmlPath[MAX_PATH_LEN] = "";
@@ -155,9 +155,9 @@ err_t TreeDump(FILE * stream, const treeNode_t * node) {
     char picturePath[MAX_PATH_LEN] = "";
 
     err_t nameStat = GeneratePictureName(pictureName, sizeof(pictureName), count);
-    IS_STAT_OK(nameStat);
+    IS_ERR_OK(nameStat);
     err_t pathStat = GetPicturePath(pictureFolder, pictureName, picturePath, sizeof(picturePath));
-    IS_STAT_OK(pathStat);
+    IS_ERR_OK(pathStat);
     if (_mkdir(pictureFolder) != 0 && errno != EEXIST) return ERR_HTML;
 
     fprintf(stream, "============================================================\n"
@@ -167,7 +167,7 @@ err_t TreeDump(FILE * stream, const treeNode_t * node) {
     fprintf(stream, "</pre>\n<details>\n<summary>Node Dump</summary>\n<pre>\n");
     err_t textStat = WriteTextDump(stream, node);
     fprintf(stream, "</pre>\n</details>\n<pre>\n");
-    IS_STAT_OK(textStat);
+    IS_ERR_OK(textStat);
     if (ferror(stream)) return ERR_FILEWRITE;
 
     err_t graphStat = GetObjectGraph(node, picturePath);
@@ -197,7 +197,7 @@ static err_t GetObjectGraph(const treeNode_t * node, const char * picturePath) {
 
     err_t scriptStat = MakeGraphvizScript(stream, node);
     int closeStat = fclose(stream);
-    IS_STAT_OK(scriptStat);
+    IS_ERR_OK(scriptStat);
     if (closeStat != 0) return ERR_FILEWRITE;
 
     char command[2 * MAX_PATH_LEN + MAX_NAME_LEN] = "";

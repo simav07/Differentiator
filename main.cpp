@@ -21,7 +21,7 @@ int main(const int argc, char * argv[]) {
 
     binTree tree = {};
     err_t ctorStat  = TreeCtor(&tree);
-    IS_STAT_OK(ctorStat);
+    IS_ERR_OK(ctorStat);
 
     err_t restoreStat = LoadTree(database, &tree);
     if (restoreStat != ERR_OK) {
@@ -32,7 +32,7 @@ int main(const int argc, char * argv[]) {
 
     binTree diffTree  = {};
     err_t difCtorStat = TreeCtor(&diffTree);
-    IS_STAT_OK(difCtorStat);
+    IS_ERR_OK(difCtorStat);
 
     DiffContext ctx = {};
     err_t ctxStat = DiffContextCtor(&ctx, &tree, reportFile, diffId);
@@ -42,20 +42,17 @@ int main(const int argc, char * argv[]) {
         return ERR_DIF_CTOR;
     }
 
-    err_t diffStat = Differentiate(&ctx);
+    err_t diffStat = Differentiate(&ctx, &diffTree);
     if (diffStat != ERR_OK) {
         printf(RED "Error of getting a derivative...\n" RESET);
         PRINT_DEBUG(YELLOW "Error code: %d\n" RESET, diffStat);
         return ERR_DERIVATIVE;
     }
 
-    IS_STAT_OK(DiffContextDtor(&ctx));
+    IS_ERR_OK(DiffContextDtor(&ctx));
 
     TreeDtor(&tree);
     TreeDtor(&diffTree);
-
-    // TODO:
-    // DiffContextDtor(&ctx);
 
     // TODO: compile pdf into folder
     // system("pdflatex -interaction=nonstopmode -halt-on-error -output-directory=%s %s", PDF_REPORT_FOLDER, reportStream);
@@ -63,7 +60,7 @@ int main(const int argc, char * argv[]) {
     // TODO: NEW FUNCTION
 
     // constValue_t result = 0;
-    // IS_STAT_OK(ComputeNode(diffTree.ficPointer->left, &result));
+    // IS_ERR_OK(ComputeNode(diffTree.ficPointer->left, &result));
     // printf("Result: %lg\n", result);
 
     return 0;
