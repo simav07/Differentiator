@@ -172,20 +172,6 @@ treeNode_t * DiffDiv(const treeNode_t * node, const DiffContext * ctx) {
             );
 }
 
-/*
-
-struct DiffContext {
-
-    varId_t      diffId;
-    varTable_t * table;
-    err_t        error;
-
-    FILE * reportStream;
-    FILE * logStream;
-};
-
-*/
-
 //!  Main function for getting a derivative of some math function
 // TODO: TakeDerivative(treeNode_t * node, const DiffContext * ctx);
 struct treeNode_t * TakeDerivative(const treeNode_t * node, const DiffContext * ctx) {

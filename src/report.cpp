@@ -50,36 +50,6 @@ void PrintInfix(FILE * texStream, const treeNode_t * node) {
 
 }
 
-/*
-void PrintDiv(FILE * texStream, const treeNode_t * node) {
-
-    ASSERT(texStream);
-    ASSERT(node);
-
-    fprintf(texStream, "\\frac{");
-
-    WriteTexFormula(texStream, node->left);
-    fprintf(texStream, "}{");
-    WriteTexFormula(texStream, node->right);
-    fprintf(texStream, "}");
-    return;
-}
-*/
-/*
-static void PrintDivTex(FILE * texStream, const treeNode_t * node) {
-
-    ASSERT(texStream);
-    ASSERT(node);
-
-    fprintf(texStream, "\\frac{");
-
-    WriteTexFormula(texStream, node->left);
-    fprintf(texStream, "}{");
-    WriteTexFormula(texStream, node->right);
-    fprintf(texStream, "}");
-    return;
-} */
-
 err_t ReportOpen(FILE ** reportStream,
                  const char * filename) {
 
@@ -130,33 +100,6 @@ void WriteTexFormula(FILE * texStream, const treeNode_t * node) {
     if (!operInfo || !operInfo->texRule) return;
 
     operInfo->texRule(texStream, node);
-
-    /*
-    // TODO: add functions for Dump like PrintDivTex()
-    if (node->type == NODE_OP) {
-        switch (node->value.opVal) {
-
-            case (OP_DIV): PrintDivTex(texStream, node); return;
-
-            default: break;
-        }
-    }
-
-    const bool isPriority = IsPriority(node);
-
-    fprintf(texStream, "{");
-    
-    if (!isPriority) fprintf(texStream, "(");
-
-    if (node->left) WriteTexFormula(texStream, node->left);
-    
-    PrintNodeValue(texStream, node);
-
-    if (node->right) WriteTexFormula(texStream, node->right);
-
-    if (!isPriority) fprintf(texStream, ")");
-
-    fprintf(texStream, "}"); */
 }
 
 static bool IsPriority(const treeNode_t * node) {

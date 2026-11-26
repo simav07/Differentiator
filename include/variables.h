@@ -3,7 +3,8 @@
 
 #include "tree.h"
 
-typedef struct Variables varTable_t;
+typedef struct VarTable varTable_t;
+
 
 enum VarId {
 
@@ -14,12 +15,19 @@ enum VarId {
     VAR_COUNT,
 };
 
+
 struct Variable {
 
     varId_t id;
     const char * name;
     constValue_t value;
 
+};
+
+struct VarTable {
+    Variable * variables;
+    size_t size;
+    size_t capacity;
 };
 
 err_t GetVarValue(varId_t id, constValue_t * value);
