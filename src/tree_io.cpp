@@ -7,47 +7,48 @@ static enum NODE_TYPES GetOperatorType(const char * operBuffer);
 static err_t GetConstValue(const char * operBuffer, constValue_t * newValue);
 static err_t GetOperValue(const char * operBuffer, operValue_t * newValue);
 
-void PrintTreePrefix(FILE * stream, const treeNode_t * node) {
+void PrintTreePrefix(FILE * stream, const treeNode_t * node, const varTable_t * table) {
 
     ASSERT(stream);
     ASSERT(node);
 
     fprintf(stream, "(");
-    PrintNodeValue(stream, node);
+    PrintNodeValue(stream, node, table);
 
-    if (node->left) PrintTreePrefix(stream, node->left);
+    if (node->left) PrintTreePrefix(stream, node->left, table);
     else            fprintf(stream, NULL_CHILD);
     
-    if (node->right) PrintTreePrefix(stream, node->right);
+    if (node->right) PrintTreePrefix(stream, node->right, table);
     else             fprintf(stream, NULL_CHILD);
 
     fprintf(stream, ")");
 
 }
 
-void PrintTreeInfix(FILE * stream, const treeNode_t * node) {
+void PrintTreeInfix(FILE * stream, const treeNode_t * node, const varTable_t * table) {
 
     ASSERT(stream);
     ASSERT(node);
 
     fprintf(stream, "(");
     
-    if (node->left) PrintTreePrefix(stream, node->left);
+    if (node->left) PrintTreePrefix(stream, node->left, table);
     else            fprintf(stream, NULL_CHILD);
     
-    PrintNodeValue(stream, node);
+    PrintNodeValue(stream, node, table);
 
-    if (node->right) PrintTreePrefix(stream, node->right);
+    if (node->right) PrintTreePrefix(stream, node->right, table);
     else             fprintf(stream, NULL_CHILD);
 
     fprintf(stream, ")");
 
 }
 
-err_t LoadTree(const char * filename, binTree * tree) {
+err_t LoadTree(const char * filename, binTree * tree, varTable_t * table) {
 
     ASSERT(filename);
     ASSERT(tree);
+    ASSERT(table);
 
     if (!tree->ficPointer) return ERR_FICT;
     
@@ -60,9 +61,10 @@ err_t LoadTree(const char * filename, binTree * tree) {
     IS_ERR_OK(fillStat);
 
     const char * cursor = buffer;
+    const size_t originalSize = table->size;
 
     treeNode_t * newRoot = NULL;
-    err_t makeStat = MakeTree(&cursor, tree->ficPointer, &newRoot);
+    err_t makeStat = MakeTree(&cursor, tree->ficPointer, &newRoot, table);
 
     if (makeStat != ERR_OK || !newRoot) {
         if (newRoot) {
@@ -97,7 +99,7 @@ err_t FillOrderDataBuffer(const char * filename, char ** buffer) {
 
 // const char * buffer = "(30(10##)(20##))";
 
-err_t MakeTree(const char ** buffer, treeNode_t * parent, treeNode_t ** newTree) {
+err_t MakeTree(const char ** buffer, treeNode_t * parent, treeNode_t ** newTree, varTable_t * table) {
 
     ASSERT(buffer);
     ASSERT(*buffer);
@@ -117,7 +119,7 @@ err_t MakeTree(const char ** buffer, treeNode_t * parent, treeNode_t ** newTree)
     
         treeElem_t newValue = {};
         enum NODE_TYPES type = NODE_NONE;
-        const char * nextPtr = ReadBuffer(*buffer + 1, &type, &newValue);
+        const char * nextPtr = ReadBuffer(*buffer + 1, &type, &newValue, table);
         if (!nextPtr) return ERR_GET_ORDER;
         *buffer = nextPtr;
 
@@ -127,14 +129,14 @@ err_t MakeTree(const char ** buffer, treeNode_t * parent, treeNode_t ** newTree)
         treeNode_t * leftSubTree  = NULL;
         treeNode_t * rightSubTree = NULL;
 
-        err_t leftStat = MakeTree(buffer, newNode, &leftSubTree);
+        err_t leftStat = MakeTree(buffer, newNode, &leftSubTree, table);
         if (leftStat != ERR_OK) {
             DeleteSubTree(newNode);
             return leftStat;
         }
         newNode->left = leftSubTree;
         
-        err_t rightStat = MakeTree(buffer, newNode, &rightSubTree);
+        err_t rightStat = MakeTree(buffer, newNode, &rightSubTree, table);
         if (rightStat != ERR_OK) {
             DeleteSubTree(newNode);
             return rightStat;
@@ -158,7 +160,7 @@ err_t MakeTree(const char ** buffer, treeNode_t * parent, treeNode_t ** newTree)
     return ERR_RESTORE;
 }
 
-const char * ReadBuffer(const char * beginData, enum NODE_TYPES * type, treeElem_t * data) {
+const char * ReadBuffer(const char * beginData, enum NODE_TYPES * type, treeElem_t * data, varTable_t * table) {
 
     ASSERT(beginData);
     ASSERT(type);
@@ -169,7 +171,7 @@ const char * ReadBuffer(const char * beginData, enum NODE_TYPES * type, treeElem
     err_t readStat = sscanf(beginData, "%" LEN_LIMIT "[^)#(]%n", buffer, &offset);
     if (readStat != 1) return NULL;
 
-    err_t setStat = SetNodeData(buffer, type, data);
+    err_t setStat = SetNodeData(buffer, type, data, table);
     if (setStat != ERR_OK) {
         *type = TREE_POISON;
         return NULL;
@@ -178,7 +180,7 @@ const char * ReadBuffer(const char * beginData, enum NODE_TYPES * type, treeElem
     return beginData + offset;
 }
 
-err_t SetNodeData(const char * operBuffer, enum NODE_TYPES * type, treeElem_t * value) {
+err_t SetNodeData(const char * operBuffer, enum NODE_TYPES * type, treeElem_t * value, varTable_t * table) {
 
     ASSERT(operBuffer);
     ASSERT(value);
@@ -198,10 +200,8 @@ err_t SetNodeData(const char * operBuffer, enum NODE_TYPES * type, treeElem_t * 
         }
 
         case (NODE_VAR): {
-            varId_t newValue = 0;
-            err_t getStat = FindVarId(operBuffer, &newValue);
-            IS_ERR_OK(getStat);
-            newData.varVal = newValue;
+            err_t registerStat = RegisterVariable(table, operBuffer, &newData.varVal);
+            IS_ERR_OK(registerStat);
             break;
         }
 
@@ -225,18 +225,18 @@ static enum NODE_TYPES GetOperatorType(const char * operBuffer) {
 
     ASSERT(operBuffer);
 
-    // FIXME: why functions like GetOperValue always start? what about const buffer?
-    // it is shit
     operValue_t operValue = OP_ADD;
     if (GetOperValue(operBuffer, &operValue) == ERR_OK) return NODE_OP;
-
-    varId_t varValue = 0;
-    if (FindVarId(operBuffer, &varValue) == ERR_OK) return NODE_VAR;
 
     constValue_t constValue = 0;
     if (GetConstValue(operBuffer, &constValue) == ERR_OK) return NODE_CONST;
 
-    return NODE_NONE;
+    if (*operBuffer == '\0' || (*operBuffer >= '0' && *operBuffer <= '9')) return NODE_NONE;
+
+    const size_t nameLength = strspn(operBuffer,
+                                    "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+                                    "abcdefghijklmnopqrstuvwxyz_0123456789");
+    return operBuffer[nameLength] == '\0' ? NODE_VAR : NODE_NONE;
 }
 
 static err_t GetConstValue(const char * operBuffer, constValue_t * newValue) {
@@ -270,7 +270,7 @@ static err_t GetOperValue(const char * operBuffer, operValue_t * newValue) {
     return ERR_GET_OP;
 }
 
-void PrintNodeValue(FILE * stream, const treeNode_t * node) {
+void PrintNodeValue(FILE * stream, const treeNode_t * node, const varTable_t * table) {
 
     ASSERT(stream);
     ASSERT(node);
@@ -279,7 +279,7 @@ void PrintNodeValue(FILE * stream, const treeNode_t * node) {
 
         case (NODE_CONST): fprintf(stream, "%lg",    node->value.constVal);  break;
         case (NODE_VAR): {
-            const char * name = GetVarName(node->value.varVal);
+            const char * name = GetVarName(node->value.varVal, table);
             fprintf(stream, "%s", name ? name : "INVALID_VAR");
             break;
         }

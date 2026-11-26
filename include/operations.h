@@ -9,7 +9,7 @@
 struct DiffContext;
 
 typedef treeNode_t * (* derivativeFunc)(const treeNode_t * node, const DiffContext * ctx);
-typedef void         (* printRule)(FILE * texStream, const treeNode_t * node);
+typedef void         (* printRule)(FILE * texStream, const treeNode_t * node, const VarTable * table);
 
 typedef err_t (* operationFunc)(constValue_t left,
                                 constValue_t right,

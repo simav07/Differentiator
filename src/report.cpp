@@ -5,29 +5,29 @@
 static bool IsPriority(const treeNode_t * node);
 static bool MaySkipReport(const treeNode_t * node);
 static void PrintDescription(FILE * reportStream, const treeNode_t * node);
-static void PrintTexLeaf(FILE * texStream, const treeNode_t * node);
+static void PrintTexLeaf(FILE * texStream, const treeNode_t * node, const varTable_t * table);
 
 // ------------------------------------------------------------
 //   Printing rules
 // ------------------------------------------------------------
 
 #define PRINT_RULE(name, command) \
-    void Print ##name (FILE * texStream, const treeNode_t * node) {   \
+    void Print ##name (FILE * texStream, const treeNode_t * node, const varTable_t * table) { \
         ASSERT(texStream);                           \
         ASSERT(node);                                \
                                                      \
         fprintf(texStream, "\\" command "{");        \
                                                      \
-        WriteTexFormula(texStream, node->left);      \
+        WriteTexFormula(texStream, node->left, table);      \
         fprintf(texStream, "}{");                    \
-        WriteTexFormula(texStream, node->right);     \
+        WriteTexFormula(texStream, node->right, table);     \
         fprintf(texStream, "}");                     \
         return;                                      \
     }
 
 PRINT_RULE(Div, "frac");
 
-void PrintInfix(FILE * texStream, const treeNode_t * node) {
+void PrintInfix(FILE * texStream, const treeNode_t * node, const varTable_t * table) {
 
     ASSERT(texStream);
     ASSERT(node);
@@ -38,11 +38,11 @@ void PrintInfix(FILE * texStream, const treeNode_t * node) {
     
     if (!isPriority) fprintf(texStream, "(");
 
-    if (node->left) WriteTexFormula(texStream, node->left);
+    if (node->left) WriteTexFormula(texStream, node->left, table);
     
-    PrintNodeValue(texStream, node);
+    PrintNodeValue(texStream, node, table);
 
-    if (node->right) WriteTexFormula(texStream, node->right);
+    if (node->right) WriteTexFormula(texStream, node->right, table);
 
     if (!isPriority) fprintf(texStream, ")");
 
@@ -74,24 +74,34 @@ err_t ReportOpen(FILE ** reportStream,
     return ERR_OK;
 }
 
-static void PrintTexLeaf(FILE * texStream, const treeNode_t * node) {
+static void PrintTexLeaf(FILE * texStream, const treeNode_t * node, const varTable_t * table) {
 
     ASSERT(texStream);
     ASSERT(node);
 
+    if (node->type == NODE_VAR) {
+        const char * name = GetVarName(node->value.varVal, table);
+        if (!name) name = "INVALID_VAR";
+        for (const char * symbol = name; *symbol; symbol++) {
+            if (*symbol == '_') fputc('\\', texStream);
+            fputc(*symbol, texStream);
+        }
+        return;
+    }
+
     const bool negative = node->type == NODE_CONST && node->value.constVal < 0;
     if (negative) fprintf(texStream, "(");
-    PrintNodeValue(texStream, node);
+    PrintNodeValue(texStream, node, table);
     if (negative) fprintf(texStream, ")");
 }
 
-void WriteTexFormula(FILE * texStream, const treeNode_t * node) {
+void WriteTexFormula(FILE * texStream, const treeNode_t * node, const varTable_t * table) {
 
     ASSERT(texStream);
     ASSERT(node);
 
     if (node->type == NODE_CONST || node->type == NODE_VAR) {
-        PrintTexLeaf(texStream, node);
+        PrintTexLeaf(texStream, node, table);
         return;
     }
     if (node->type != NODE_OP) return;
@@ -99,7 +109,7 @@ void WriteTexFormula(FILE * texStream, const treeNode_t * node) {
     const OperationInfo * operInfo = GetOperationInfo(node->value.opVal);
     if (!operInfo || !operInfo->texRule) return;
 
-    operInfo->texRule(texStream, node);
+    operInfo->texRule(texStream, node, table);
 }
 
 static bool IsPriority(const treeNode_t * node) {
@@ -138,7 +148,7 @@ err_t ReportClose(FILE * reportStream) {
     return status;
 }
 
-void BeginReportStep(FILE * reportStream, const treeNode_t * source) {
+void BeginReportStep(FILE * reportStream, const treeNode_t * source, const varTable_t * table) {
 
     ASSERT(reportStream);
     ASSERT(source);
@@ -150,12 +160,12 @@ void BeginReportStep(FILE * reportStream, const treeNode_t * source) {
     fprintf(reportStream, "\nИсходное выражение:\n");
 
     fprintf(reportStream, "\\begin{equation*}\n");
-    WriteTexFormula(reportStream, source);
+    WriteTexFormula(reportStream, source, table);
     fprintf(reportStream, "\n\\end{equation*}\n");
 
 }
 
-void EndReportStep(FILE * reportStream, const treeNode_t * source, const treeNode_t * derivative) {
+void EndReportStep(FILE * reportStream, const treeNode_t * source, const treeNode_t * derivative, const varTable_t * table) {
 
     ASSERT(reportStream);
     ASSERT(source);
@@ -166,12 +176,12 @@ void EndReportStep(FILE * reportStream, const treeNode_t * source, const treeNod
     fprintf(reportStream, "Полученная производная:\n");
 
     fprintf(reportStream, "\\begin{equation*}\n");
-    WriteTexFormula(reportStream, derivative);
+    WriteTexFormula(reportStream, derivative, table);
     fprintf(reportStream, "\n\\end{equation*}\n");
 
 }
 
-void ReportStep(FILE * reportStream, const treeNode_t * source, const treeNode_t * derivative) {
+void ReportStep(FILE * reportStream, const treeNode_t * source, const treeNode_t * derivative, const varTable_t * table) {
 
     ASSERT(reportStream);
     ASSERT(source);
@@ -184,13 +194,13 @@ void ReportStep(FILE * reportStream, const treeNode_t * source, const treeNode_t
     fprintf(reportStream, "\nИсходное выражение:\n");
 
     fprintf(reportStream, "\\begin{equation*}\n");
-    WriteTexFormula(reportStream, source);
+    WriteTexFormula(reportStream, source, table);
     fprintf(reportStream, "\n\\end{equation*}\n");
 
     fprintf(reportStream, "Полученная производная:\n");
 
     fprintf(reportStream, "\\begin{equation*}\n");
-    WriteTexFormula(reportStream, derivative);
+    WriteTexFormula(reportStream, derivative, table);
     fprintf(reportStream, "\n\\end{equation*}\n");
 }
 

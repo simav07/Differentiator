@@ -1,4 +1,5 @@
 #include "../include/tree_dump.h"
+#include "../include/tree_io.h"
 
 #include <time.h>
 #include <direct.h>
@@ -12,9 +13,9 @@ static char pictureFolder[MAX_PATH_LEN] = "graphs";
 
 static err_t GeneratePictureName(char * pictureName, size_t length, size_t count);
 static err_t GetPicturePath     (const char * folder, const char * name, char * path, size_t length);
-static err_t GetObjectGraph     (const treeNode_t * node, const char * picturePath);
+static err_t GetObjectGraph     (const treeNode_t * node, const char * picturePath, const varTable_t * table);
 static void  InsertObjectGraph  (FILE * stream, const char * picturePath);
-static err_t WriteTextDump      (FILE * stream, const treeNode_t * node);
+static err_t WriteTextDump      (FILE * stream, const treeNode_t * node, const varTable_t * table);
 
 struct nodeArray_t {
 
@@ -144,7 +145,7 @@ static err_t GetPicturePath(const char * folder, const char * name, char * path,
     return ERR_OK;
 }
 
-err_t TreeDump(FILE * stream, const treeNode_t * node) {
+err_t TreeDump(FILE * stream, const treeNode_t * node, const varTable_t * table) {
 
     ASSERT(stream);
     if (stream == NULL) return ERR_FILEOPEN;
@@ -165,12 +166,12 @@ err_t TreeDump(FILE * stream, const treeNode_t * node) {
                     "============================================================\n\n", count);
 
     fprintf(stream, "</pre>\n<details>\n<summary>Node Dump</summary>\n<pre>\n");
-    err_t textStat = WriteTextDump(stream, node);
+    err_t textStat = WriteTextDump(stream, node, table);
     fprintf(stream, "</pre>\n</details>\n<pre>\n");
     IS_ERR_OK(textStat);
     if (ferror(stream)) return ERR_FILEWRITE;
 
-    err_t graphStat = GetObjectGraph(node, picturePath);
+    err_t graphStat = GetObjectGraph(node, picturePath, table);
     if (graphStat != ERR_OK) {
         fprintf(stream, "\nGRAPH ERROR: %d\n\n", graphStat);
         fflush(stream);
@@ -184,7 +185,7 @@ err_t TreeDump(FILE * stream, const treeNode_t * node) {
     return ERR_OK;
 }
 
-static err_t GetObjectGraph(const treeNode_t * node, const char * picturePath) {
+static err_t GetObjectGraph(const treeNode_t * node, const char * picturePath, const varTable_t * table) {
 
     ASSERT(picturePath);
 
@@ -195,7 +196,7 @@ static err_t GetObjectGraph(const treeNode_t * node, const char * picturePath) {
     FILE * stream = fopen(scriptPath, "w");
     if (stream == NULL) return ERR_FILEOPEN;
 
-    err_t scriptStat = MakeGraphvizScript(stream, node);
+    err_t scriptStat = MakeGraphvizScript(stream, node, table);
     int closeStat = fclose(stream);
     IS_ERR_OK(scriptStat);
     if (closeStat != 0) return ERR_FILEWRITE;
@@ -208,7 +209,7 @@ static err_t GetObjectGraph(const treeNode_t * node, const char * picturePath) {
     return ERR_OK;
 }
 
-static void WriteGraphNode(FILE * stream, const nodeArray_t * nodes, size_t i) {
+static void WriteGraphNode(FILE * stream, const nodeArray_t * nodes, size_t i, const varTable_t * table) {
 
     ASSERT(stream);
     ASSERT(nodes);
@@ -231,7 +232,7 @@ static void WriteGraphNode(FILE * stream, const nodeArray_t * nodes, size_t i) {
     else if (node->parent == NULL)                          fprintf(stream, " DETACHED");
 
     fprintf(stream, " } | { ");
-    PrintNodeValue(stream, node);
+    PrintNodeValue(stream, node, table);
     fprintf(stream, " } |  { <parent> parent = %s } "
                     " | { <left> left = %s "
                     " | <right> right = %s } }\"];\n",
@@ -302,7 +303,7 @@ static void WriteGraphLinks(FILE * stream, const nodeArray_t * nodes, size_t i) 
     }
 }
 
-err_t MakeGraphvizScript(FILE * stream, const treeNode_t * node) {
+err_t MakeGraphvizScript(FILE * stream, const treeNode_t * node, const varTable_t * table) {
 
     ASSERT(stream);
     if (stream == NULL) return ERR_FILEOPEN;
@@ -323,7 +324,7 @@ err_t MakeGraphvizScript(FILE * stream, const treeNode_t * node) {
 
     if (nodes.size == 0) fprintf(stream, "empty [shape=box,label=\"Empty tree\"];\n");
 
-    for (size_t i = 0; i < nodes.size; i++) WriteGraphNode(stream, &nodes, i);
+    for (size_t i = 0; i < nodes.size; i++) WriteGraphNode(stream, &nodes, i, table);
     for (size_t i = 0; i < nodes.size; i++) WriteGraphLinks(stream, &nodes, i);
 
     fprintf(stream, "}\n");
@@ -342,7 +343,7 @@ static void InsertObjectGraph(FILE * stream, const char * picturePath) {
                     picturePath, picturePath);
 }
 
-static err_t WriteTextDump(FILE * stream, const treeNode_t * node) {
+static err_t WriteTextDump(FILE * stream, const treeNode_t * node, const varTable_t * table) {
 
     ASSERT(stream);
 
@@ -354,7 +355,7 @@ static err_t WriteTextDump(FILE * stream, const treeNode_t * node) {
     }
 
     if (nodes.size == 0) fprintf(stream, "Empty tree\n");
-    for (size_t i = 0; i < nodes.size; i++) NodeDump(stream, nodes.data[i]);
+    for (size_t i = 0; i < nodes.size; i++) NodeDump(stream, nodes.data[i], table);
 
     free(nodes.data);
 

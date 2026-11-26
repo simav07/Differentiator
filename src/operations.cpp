@@ -59,10 +59,6 @@ const struct OperationInfo * GetOperationInfo(operValue_t operNum) {
     return &OPERATIONS[operNum];
 }
 
-treeNode_t * DiffDegreeConst() {
-
-}
-
 static err_t CalcAdd(constValue_t left, constValue_t right, constValue_t * result) {
 
     ASSERT(result);

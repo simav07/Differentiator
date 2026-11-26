@@ -36,8 +36,10 @@ enum NODE_OPER {
 };
 
 typedef double         constValue_t;
-typedef int            varId_t;
+typedef ssize_t        varId_t;
 typedef enum NODE_OPER operValue_t;
+
+struct VarTable;
 
 union NodeValue {
     constValue_t constVal;
@@ -88,8 +90,7 @@ err_t AddNumberNode(binTree * tree, treeElem_t number);
 err_t DeleteSubTree(treeNode_t * node);
 err_t UnlinkSubTree(treeNode_t * node);
 
-void NodeDump (FILE * stream, const treeNode_t * node);
-void PrintNodeValue(FILE * stream, const treeNode_t * node);
+void NodeDump (FILE * stream, const treeNode_t * node, const VarTable * table);
 
 err_t NodeVerify(const treeNode_t * node);
 err_t TreeVerify(const binTree * tree);

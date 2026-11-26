@@ -5,7 +5,7 @@
 #include "errors.h"
 
 err_t PrepareHTML       (FILE ** stream);
-err_t TreeDump          (FILE * stream, const treeNode_t * node);
-err_t MakeGraphvizScript(FILE * stream, const treeNode_t * node);
+err_t TreeDump          (FILE * stream, const treeNode_t * node, const VarTable * table);
+err_t MakeGraphvizScript(FILE * stream, const treeNode_t * node, const VarTable * table);
 
 #endif

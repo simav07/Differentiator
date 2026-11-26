@@ -24,12 +24,13 @@ static struct treeNode_t * MakeDifNode(enum NODE_TYPES type, treeElem_t value,
 
 
 err_t DiffContextCtor(DiffContext * ctx, const binTree * tree,
-                      const char * reportFile, varId_t diffId) {
+                      const char * reportFile, varId_t diffId,
+                      const varTable_t * table) {
 
     ASSERT(tree);
     ASSERT(tree->ficPointer);
     ASSERT(ctx);
-    ASSERT(IsIdPossible(diffId));
+    if (!IsIdPossible(diffId, table)) return ERR_DIF_CTOR;
 
     err_t htmlStat = PrepareHTML(&ctx->logStream);
     IS_ERR_OK(htmlStat);
@@ -37,9 +38,15 @@ err_t DiffContextCtor(DiffContext * ctx, const binTree * tree,
     err_t reportStat = ReportOpen(&ctx->reportStream,
                                  (reportFile == NULL) ?
                                     DEFAULT_OUTPUT : reportFile);
-    IS_ERR_OK(reportStat);
+    if (reportStat != ERR_OK) {
+        fclose(ctx->logStream);
+        ctx->logStream = NULL;
+        return reportStat;
+    }
 
     ctx->sourceRoot = tree->ficPointer->left;
+    ctx->table = table;
+
     ctx->diffId     = diffId;
 
     return ERR_OK;
@@ -118,7 +125,7 @@ treeNode_t * DiffAdd(const treeNode_t * node, const DiffContext * ctx) {
 
     ASSERT(node);
     ASSERT(ctx);
-    ASSERT(IsIdPossible(ctx->diffId));
+    ASSERT(IsIdPossible(ctx->diffId, ctx->table));
 
     treeNode_t * diffLeft  = DIF_DL;
     treeNode_t * diffRight = DIF_DR;
@@ -130,7 +137,7 @@ treeNode_t * DiffSub(const treeNode_t * node, const DiffContext * ctx) {
 
     ASSERT(node);
     ASSERT(ctx);
-    ASSERT(IsIdPossible(ctx->diffId));
+    ASSERT(IsIdPossible(ctx->diffId, ctx->table));
 
     treeNode_t * diffLeft  = DIF_DL;
     treeNode_t * diffRight = DIF_DR;
@@ -142,7 +149,7 @@ treeNode_t * DiffMul(const treeNode_t * node, const DiffContext * ctx) {
 
     ASSERT(node);
     ASSERT(ctx);
-    ASSERT(IsIdPossible(ctx->diffId));
+    ASSERT(IsIdPossible(ctx->diffId, ctx->table));
 
     treeNode_t * diffLeft  = DIF_DL;
     treeNode_t * diffRight = DIF_DR;
@@ -155,7 +162,7 @@ treeNode_t * DiffDiv(const treeNode_t * node, const DiffContext * ctx) {
 
     ASSERT(node);
     ASSERT(ctx);
-    ASSERT(IsIdPossible(ctx->diffId));
+    ASSERT(IsIdPossible(ctx->diffId, ctx->table));
 
     if (node->type == NODE_CONST && node->value.constVal == 0) {
         // expression->error = ERR_DIV_NULL;
@@ -178,12 +185,12 @@ struct treeNode_t * TakeDerivative(const treeNode_t * node, const DiffContext * 
 
     ASSERT(node);
     ASSERT(ctx);
-    ASSERT(IsIdPossible(ctx->diffId));
+    ASSERT(IsIdPossible(ctx->diffId, ctx->table));
 
     HTML_MESSAGE(ctx->logStream, "The current subtree for differentiation:");
-    DIF_LOGGING(ctx->logStream, node);
+    DIF_LOGGING(ctx->logStream, node, ctx->table);
 
-    BeginReportStep(ctx->reportStream, node);
+    BeginReportStep(ctx->reportStream, node, ctx->table);
 
     treeNode_t * derivative = NULL;
 
@@ -212,12 +219,14 @@ struct treeNode_t * TakeDerivative(const treeNode_t * node, const DiffContext * 
     if (!derivative) return NULL;
 
     // ReportStep(reportStream, node, derivative);
-    EndReportStep(ctx->reportStream, node, derivative);
+    EndReportStep(ctx->reportStream, node, derivative, ctx->table);
 
     return derivative;
 }
 
-err_t ComputeNode(const treeNode_t * node, constValue_t * result) {
+err_t ComputeNode(const varTable_t * table,
+                  const treeNode_t * node,
+                  constValue_t * result) {
 
     ASSERT(node);
     ASSERT(result);
@@ -234,18 +243,18 @@ err_t ComputeNode(const treeNode_t * node, constValue_t * result) {
     }
 
     if (node->type == NODE_VAR) {
-        return GetVarValue(node->value.varVal, result);
+        return GetVarValue(node->value.varVal, table, result);
     }
 
     if (node->type == NODE_OP) {
 
         // if (node->left && node->right)
         constValue_t leftResult = 0;
-        err_t leftStat = ComputeNode(left, &leftResult);
+        err_t leftStat = ComputeNode(table, left, &leftResult);
         IS_ERR_OK(leftStat);
 
         constValue_t rightResult = 0;
-        err_t rightStat = ComputeNode(right, &rightResult);
+        err_t rightStat = ComputeNode(table, right, &rightResult);
         IS_ERR_OK(rightStat);
 
         constValue_t newResult = 0;
@@ -281,13 +290,13 @@ static err_t CalcOperationResult(enum NODE_OPER type,
 }
 
 err_t ArgvParser(int argc, char * argv[], const char ** readFrom, const char ** writeTo,
-                 varId_t * diffId) {
+                 const char ** diffName) {
 
     ASSERT(argv);
     ASSERT(*argv);
     ASSERT(readFrom);
     ASSERT(writeTo);
-    ASSERT(diffId);
+    ASSERT(diffName);
 
     struct option longOptions[] = {
         {"database", required_argument, 0, 'd'},
@@ -303,11 +312,7 @@ err_t ArgvParser(int argc, char * argv[], const char ** readFrom, const char ** 
         switch (flag) {
             case ('d'): *readFrom = optarg; break;
             case ('o'): *writeTo  = optarg; break;
-            case ('v'): {
-                err_t findStat = FindVarId(optarg, diffId);
-                IS_ERR_OK(findStat);
-                break;
-            }
+            case ('v'): *diffName = optarg; break;
             default: return ERR_INPUT;
         }
     }
@@ -358,7 +363,7 @@ static struct treeNode_t * MakeDifNode( enum NODE_TYPES type,
     if (right) right->parent = newNode;
 
     HTML_MESSAGE(ctx->logStream, "The new differs node is:");
-    DIF_LOGGING(ctx->logStream, newNode);
+    DIF_LOGGING(ctx->logStream, newNode, ctx->table);
     
     return newNode;
 }

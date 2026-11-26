@@ -14,7 +14,7 @@ struct DiffContext {
     const treeNode_t * sourceRoot;
 
     varId_t      diffId;
-    varTable_t * table;
+    const varTable_t * table;
     err_t        error;
 
     FILE * reportStream;
@@ -29,17 +29,18 @@ const char * const DEFAULT_OUTPUT  = "report.tex";
 // ---------------------------------------------------------------
 
 err_t DiffContextCtor(DiffContext * ctx, const binTree * tree,
-                      const char * reportFile, varId_t diffId);
+                      const char * reportFile, varId_t diffId,
+                      const varTable_t * table);
 err_t DiffContextDtor(DiffContext * ctx);
 
 err_t Differentiate(DiffContext * ctx, binTree * result);
 
 struct treeNode_t * TakeDerivative(const treeNode_t * node, const DiffContext * ctx);
 
-err_t ComputeNode(const treeNode_t * node, constValue_t * result);
+err_t ComputeNode(const varTable_t * table, const treeNode_t * node, constValue_t * result);
 
 err_t ArgvParser(int argc, char * argv[], const char ** readFrom, const char ** writeTo,
-                 varId_t * diffId);
+                 const char ** diffName);
 
 // ----------------------------------------------------------
 //   Differentiate functions

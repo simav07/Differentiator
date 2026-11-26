@@ -11,16 +11,16 @@ struct Report {
     size_t step;    
 };
 
-void BeginReportStep(FILE * reportStream, const treeNode_t * source);
-void EndReportStep(FILE * reportStream, const treeNode_t * source, const treeNode_t * derivative);
+void BeginReportStep(FILE * reportStream, const treeNode_t * source, const VarTable * table);
+void EndReportStep(FILE * reportStream, const treeNode_t * source, const treeNode_t * derivative, const VarTable * table);
 
-void WriteTexFormula(FILE * texStream, const treeNode_t * node);
+void WriteTexFormula(FILE * texStream, const treeNode_t * node, const VarTable * table);
 
-void PrintInfix(FILE * texStream, const treeNode_t * node);
-void PrintDiv(FILE * texStream, const treeNode_t * node);
+void PrintInfix(FILE * texStream, const treeNode_t * node, const VarTable * table);
+void PrintDiv(FILE * texStream, const treeNode_t * node, const VarTable * table);
 
 void ReportStep(FILE * reportStream, const treeNode_t * source,
-                 const treeNode_t * derivative);
+                 const treeNode_t * derivative, const VarTable * table);
 
 err_t ReportOpen(FILE ** reportStream,
                  const char * filename);

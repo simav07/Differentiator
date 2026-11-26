@@ -1,6 +1,6 @@
 #include "../include/tree.h"
 #include "../include/operations.h"
-#include "../include/variables.h"
+#include "../include/tree_io.h"
 
 err_t NodeVerify(const treeNode_t * node) {
 
@@ -12,7 +12,8 @@ err_t NodeVerify(const treeNode_t * node) {
     if (node->type != NODE_CONST && node->type != NODE_VAR &&
         node->type != NODE_OP && node->type != NODE_NONE) return ERR_SET_DATA;
     if (node->type == NODE_OP && !GetOperationInfo(node->value.opVal)) return ERR_OP;
-    if (node->type == NODE_VAR && !GetVarName(node->value.varVal)) return ERR_VALUE;
+    // TODO: REFACT
+    // if (node->type == NODE_VAR && !GetVarName(node->value.varVal)) return ERR_VALUE;
 
     if (left == right && left != NULL)      return ERR_CHILDS;
     if (node->isFictitious && 
@@ -231,7 +232,7 @@ err_t UnlinkSubTree(treeNode_t * node) {
     return ERR_OK;
 }
 
-void NodeDump(FILE * stream, const treeNode_t * node) {
+void NodeDump(FILE * stream, const treeNode_t * node, const varTable_t * table) {
 
     ASSERT(stream);
     ASSERT(node);
@@ -240,7 +241,7 @@ void NodeDump(FILE * stream, const treeNode_t * node) {
     fprintf(stream, "\n\t < NODE DUMP >\n");
     fprintf(stream, "Node ptr: %p\n", (const void *)node);
     fprintf(stream, "Value:    ");
-    PrintNodeValue(stream, node);
+    PrintNodeValue(stream, node, table);
     fprintf(stream, " ");
     
     if (node->isFictitious) 
