@@ -18,6 +18,8 @@ void WriteTexFormula(FILE * texStream, const treeNode_t * node, const VarTable *
 
 void PrintInfix(FILE * texStream, const treeNode_t * node, const VarTable * table);
 void PrintDiv(FILE * texStream, const treeNode_t * node, const VarTable * table);
+void PrintDeg(FILE * texStream, const treeNode_t * node, const VarTable * table);
+void PrintLn (FILE * texStream, const treeNode_t * node, const VarTable * table);
 
 void ReportStep(FILE * reportStream, const treeNode_t * source,
                  const treeNode_t * derivative, const VarTable * table);

@@ -13,14 +13,13 @@ static treeElem_t MakeVariableValue(varId_t value);
 static treeElem_t MakeVariableValue(varId_t value);
 static treeElem_t MakeOperValue(operValue_t value);
 
-static err_t CalcOperationResult(enum NODE_OPER type, constValue_t leftResult,
-                                 constValue_t rightResult, constValue_t * result);
-
 static struct treeNode_t * CopySubTree(treeNode_t * node);
 
 static struct treeNode_t * MakeDifNode(enum NODE_TYPES type, treeElem_t value,
                                        treeNode_t * left, treeNode_t * right,
                                        const DiffContext * ctx);
+
+static bool DependsOnVar(const treeNode_t * node, varId_t diffId);
 
 
 err_t DiffContextCtor(DiffContext * ctx, const binTree * tree,
@@ -101,6 +100,8 @@ err_t Differentiate(DiffContext * ctx, binTree * result) {
 #define DO_DIV(left, right) (MakeDifNode(NODE_OP, MakeOperValue(OP_DIV), left, right, ctx))
 #define DO_SUB(left, right) (MakeDifNode(NODE_OP, MakeOperValue(OP_SUB), left, right, ctx))
 #define DO_ADD(left, right) (MakeDifNode(NODE_OP, MakeOperValue(OP_ADD), left, right, ctx))
+#define DO_DEG(left, right) (MakeDifNode(NODE_OP, MakeOperValue(OP_DEG), left, right, ctx))
+#define DO_LN(left)         (MakeDifNode(NODE_OP, MakeOperValue(OP_LN),  left, NULL,  ctx))
 
 #define DIF_CONST(val)  (MakeDifNode(NODE_CONST, MakeConstValue(val), NULL, NULL, ctx))
 #define DIF_VAR(node)   (DIF_CONST(((node->value.varVal == ctx->diffId) ? 1 : 0)))
@@ -179,6 +180,147 @@ treeNode_t * DiffDiv(const treeNode_t * node, const DiffContext * ctx) {
             );
 }
 
+treeNode_t * DiffLn(const treeNode_t * node, const DiffContext * ctx) {
+
+    ASSERT(node);
+    ASSERT(ctx);
+    ASSERT(IsIdPossible(ctx->diffId, ctx->table));
+
+    treeNode_t * diffLeft = DIF_DL;
+
+    return DO_DIV(diffLeft, COPY_DL);
+}
+
+static bool DependsOnVar(const treeNode_t * node, varId_t diffId) {
+
+    if (!node) return false;
+    if (node->type == NODE_VAR) return node->value.varVal == diffId;
+    if (node->type != NODE_OP)  return false;
+
+    return DependsOnVar(node->left, diffId) || DependsOnVar(node->right, diffId);
+}
+
+static treeNode_t * DiffConstOperExponent(const treeNode_t * node, const DiffContext * ctx) {
+
+    ASSERT(node);
+    ASSERT(ctx);
+
+    treeNode_t * diffRight = DIF_DR;
+
+    return DO_MUL( DO_MUL(DO_DEG(COPY_DL, COPY_DR), DO_LN(COPY_DL)), diffRight );
+}
+
+static treeNode_t * DiffOperConstExponent(const treeNode_t * node, const DiffContext * ctx) {
+
+    ASSERT(node);
+    ASSERT(ctx);
+
+    treeNode_t * diffLeft = DIF_DL;
+    if (N_RIGHT->type == NODE_CONST && N_RIGHT->value.constVal == 1) return diffLeft;
+
+    return DO_MUL( DO_MUL(COPY_DR, DO_DEG(COPY_DL, DO_SUB(COPY_DR, DIF_CONST(1)))), diffLeft );
+}
+
+static treeNode_t * DiffOperOperExponent(const treeNode_t * node, const DiffContext * ctx) {
+
+    ASSERT(node);
+    ASSERT(ctx);
+
+    treeNode_t * diffLeft  = DIF_DL;
+    treeNode_t * diffRight = DIF_DR;
+
+    return DO_MUL( DO_DEG(COPY_DL, COPY_DR),
+                   DO_ADD( DO_MUL(diffRight, DO_LN(COPY_DL)),
+                           DO_MUL(COPY_DR, DO_DIV(diffLeft, COPY_DL)) ) );
+}
+
+static treeNode_t * DiffConstVarExponent(const treeNode_t * node, const DiffContext * ctx) {
+
+    ASSERT(node);
+    ASSERT(ctx);
+
+    return DO_MUL( DO_DEG(COPY_DL, COPY_DR), DO_LN(COPY_DL) );
+}
+
+static treeNode_t * DiffVarConstExponent(const treeNode_t * node, const DiffContext * ctx) {
+
+    ASSERT(node);
+    ASSERT(ctx);
+
+    return DO_MUL( COPY_DR, DO_DEG(COPY_DL, DO_SUB(COPY_DR, DIF_CONST(1))) );
+}
+
+static treeNode_t * DiffVarVarExponent(const treeNode_t * node, const DiffContext * ctx) {
+
+    if (N_RIGHT->value.varVal != ctx->diffId) return DiffVarConstExponent(node, ctx);
+    if (N_LEFT->value.varVal  != ctx->diffId) return DiffConstVarExponent(node, ctx);
+
+    return DO_MUL( DO_DEG(COPY_DL, COPY_DR), DO_ADD(DO_LN(COPY_DL), DIF_CONST(1)) );
+}
+
+static treeNode_t * DiffVarOperExponent(const treeNode_t * node, const DiffContext * ctx) {
+
+    if (N_LEFT->value.varVal != ctx->diffId) return DiffConstOperExponent(node, ctx);
+    if (!DependsOnVar(N_RIGHT, ctx->diffId)) return DiffVarConstExponent(node, ctx);
+
+    treeNode_t * diffRight = DIF_DR;
+
+    return DO_MUL( DO_DEG(COPY_DL, COPY_DR),
+                   DO_ADD( DO_MUL(diffRight, DO_LN(COPY_DL)), DO_DIV(COPY_DR, COPY_DL) ) );
+}
+
+static treeNode_t * DiffOperVarExponent(const treeNode_t * node, const DiffContext * ctx) {
+
+    if (N_RIGHT->value.varVal != ctx->diffId) return DiffOperConstExponent(node, ctx);
+    if (!DependsOnVar(N_LEFT, ctx->diffId))  return DiffConstVarExponent(node, ctx);
+
+    treeNode_t * diffLeft = DIF_DL;
+
+    return DO_MUL( DO_DEG(COPY_DL, COPY_DR),
+                   DO_ADD( DO_LN(COPY_DL), DO_MUL(COPY_DR, DO_DIV(diffLeft, COPY_DL)) ) );
+}
+
+treeNode_t * DiffDeg(const treeNode_t * node, const DiffContext * ctx) {
+
+    ASSERT(node);
+    ASSERT(node->left);
+    ASSERT(node->right);
+    ASSERT(ctx);
+    ASSERT(IsIdPossible(ctx->diffId, ctx->table));
+
+    NODE_TYPES left_type  = node->left->type;
+    NODE_TYPES right_type = node->right->type;
+
+    if (left_type == NODE_CONST && right_type == NODE_CONST)
+        return DIF_CONST(0);
+
+    if (left_type == NODE_CONST && right_type == NODE_VAR)
+        return DiffConstVarExponent(node, ctx);
+
+    if (left_type == NODE_CONST && right_type == NODE_OP)
+        return DiffConstOperExponent(node, ctx);
+
+    if (left_type == NODE_VAR && right_type == NODE_CONST)
+        return DiffVarConstExponent(node, ctx);
+
+    if (left_type == NODE_VAR && right_type == NODE_VAR)
+        return DiffVarVarExponent(node, ctx);
+
+    if (left_type == NODE_VAR && right_type == NODE_OP)
+        return DiffVarOperExponent(node, ctx);
+
+    if (left_type == NODE_OP && right_type == NODE_CONST)
+        return DiffOperConstExponent(node, ctx);
+
+    if (left_type == NODE_OP && right_type == NODE_VAR)
+        return DiffOperVarExponent(node, ctx);
+
+    if (left_type == NODE_OP && right_type == NODE_OP)
+        return DiffOperOperExponent(node, ctx);
+
+    return NULL;
+}
+
 //!  Main function for getting a derivative of some math function
 // TODO: TakeDerivative(treeNode_t * node, const DiffContext * ctx);
 struct treeNode_t * TakeDerivative(const treeNode_t * node, const DiffContext * ctx) {
@@ -248,45 +390,24 @@ err_t ComputeNode(const varTable_t * table,
 
     if (node->type == NODE_OP) {
 
-        // if (node->left && node->right)
+        const OperationInfo * oper = GetOperationInfo(node->value.opVal);
+        if (!oper || !oper->operation) return ERR_GET_OP;
+        if (!left || (oper->nArgs == 2) != (right != NULL)) return ERR_CHILDS;
+
         constValue_t leftResult = 0;
         err_t leftStat = ComputeNode(table, left, &leftResult);
         IS_ERR_OK(leftStat);
 
         constValue_t rightResult = 0;
-        err_t rightStat = ComputeNode(table, right, &rightResult);
-        IS_ERR_OK(rightStat);
+        if (right) {
+            err_t rightStat = ComputeNode(table, right, &rightResult);
+            IS_ERR_OK(rightStat);
+        }
 
-        constValue_t newResult = 0;
-        err_t calcStat = CalcOperationResult(node->value.opVal, leftResult,
-                                             rightResult, &newResult);
-        IS_ERR_OK(calcStat);
-        *result = newResult;
-
-        return ERR_OK;
+        return oper->operation(leftResult, rightResult, result);
     }
 
     return ERR_COMPUTE;
-}
-
-static err_t CalcOperationResult(enum NODE_OPER type,
-                                 constValue_t leftResult,
-                                 constValue_t rightResult,
-                                 constValue_t * result) {
-
-    ASSERT(result);
-
-    const OperationInfo * oper = GetOperationInfo(type);
-    if (oper == NULL || oper->nArgs != 2 || oper->operation == NULL) 
-        return ERR_GET_OP;
-
-    constValue_t newResult = 0;
-    err_t calcStat = oper->operation(leftResult, rightResult, &newResult);
-    IS_ERR_OK(calcStat);
-
-    *result = newResult;
-
-    return ERR_OK;
 }
 
 err_t ArgvParser(int argc, char * argv[], const char ** readFrom, const char ** writeTo,

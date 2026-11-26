@@ -27,6 +27,31 @@ static void PrintTexLeaf(FILE * texStream, const treeNode_t * node, const varTab
 
 PRINT_RULE(Div, "frac");
 
+void PrintDeg(FILE * texStream, const treeNode_t * node, const varTable_t * table) {
+
+    ASSERT(texStream);
+    ASSERT(node);
+
+    fprintf(texStream, "{");
+    const bool brackets = node->left->type == NODE_OP && IsPriority(node->left);
+    if (brackets) fprintf(texStream, "(");
+    WriteTexFormula(texStream, node->left, table);
+    if (brackets) fprintf(texStream, ")");
+    fprintf(texStream, "}^{");
+    WriteTexFormula(texStream, node->right, table);
+    fprintf(texStream, "}");
+}
+
+void PrintLn(FILE * texStream, const treeNode_t * node, const varTable_t * table) {
+
+    ASSERT(texStream);
+    ASSERT(node);
+
+    fprintf(texStream, "\\ln(");
+    WriteTexFormula(texStream, node->left, table);
+    fprintf(texStream, ")");
+}
+
 void PrintInfix(FILE * texStream, const treeNode_t * node, const varTable_t * table) {
 
     ASSERT(texStream);
@@ -118,6 +143,8 @@ static bool IsPriority(const treeNode_t * node) {
     if (!node->parent ||
         node->parent->isFictitious) return true;
     if (node->type != NODE_OP)      return true;
+    if (node->parent->value.opVal == OP_LN) return true;
+    if (node->parent->value.opVal == OP_DEG && node->parent->right == node) return true;
 
     const OperationInfo * nodeOperInfo = GetOperationInfo(node->value.opVal);
     if (!nodeOperInfo) return true;

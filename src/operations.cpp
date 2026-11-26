@@ -32,8 +32,8 @@ const char * const OP_COMMENTS[OP_COUNT] = {
 
 static const struct OperationInfo OPERATIONS[OP_COUNT] = {
 
-    {.symbol = "ln", .nArgs = 1, .priority = 2, .differentiate = NULL,
-     .operation = CalcLn, .texRule = NULL, .comment = OP_COMMENTS[OP_LN]},
+    {.symbol = "ln", .nArgs = 1, .priority = 2, .differentiate = DiffLn,
+     .operation = CalcLn, .texRule = PrintLn, .comment = OP_COMMENTS[OP_LN]},
     {.symbol = "+",  .nArgs = 2, .priority = 4, .differentiate = DiffAdd,
      .operation = CalcAdd, .texRule = PrintInfix, .comment = OP_COMMENTS[OP_ADD]},
 
@@ -46,8 +46,8 @@ static const struct OperationInfo OPERATIONS[OP_COUNT] = {
     {.symbol = "/",  .nArgs = 2, .priority = 3, .differentiate = DiffDiv,
      .operation = CalcDiv, .texRule = PrintDiv, .comment = OP_COMMENTS[OP_DIV]},
     
-    {.symbol = "^",  .nArgs = 2, .priority = 2, .differentiate = NULL, 
-     .operation = CalcDeg, .texRule = NULL, .comment = OP_COMMENTS[OP_DEG]},
+    {.symbol = "^",  .nArgs = 2, .priority = 2, .differentiate = DiffDeg,
+     .operation = CalcDeg, .texRule = PrintDeg, .comment = OP_COMMENTS[OP_DEG]},
 };
 
 const struct OperationInfo * GetOperationInfo(operValue_t operNum) {
@@ -115,9 +115,7 @@ static err_t CalcDeg(constValue_t left, constValue_t right, constValue_t * resul
 
     ASSERT(result);
 
-    // TODO: complite
-
-    *result = pow((float)left, (float)right);
+    *result = pow(left, right);
 
     return ERR_OK;
 }

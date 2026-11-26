@@ -50,5 +50,7 @@ treeNode_t * DiffAdd(const treeNode_t * node, const DiffContext * ctx);
 treeNode_t * DiffSub(const treeNode_t * node, const DiffContext * ctx);
 treeNode_t * DiffMul(const treeNode_t * node, const DiffContext * ctx);
 treeNode_t * DiffDiv(const treeNode_t * node, const DiffContext * ctx);
+treeNode_t * DiffDeg(const treeNode_t * node, const DiffContext * ctx);
+treeNode_t * DiffLn (const treeNode_t * node, const DiffContext * ctx);
 
 #endif
