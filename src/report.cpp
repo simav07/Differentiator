@@ -97,10 +97,12 @@ err_t ReportOpen(FILE ** reportStream,
     if (newStream == NULL) return ERR_FILEOPEN;
 
     if (fprintf(newStream, "\\documentclass{article}\n"
+                           "\\usepackage[a4paper,margin=20mm]{geometry}\n"
                            "\\usepackage[utf8]{inputenc}\n"
                            "\\usepackage[T2A]{fontenc}\n"
                            "\\usepackage[russian]{babel}\n"
                            "\\usepackage{amsmath}\n"
+                           "\\usepackage{adjustbox}\n"
                            "\\begin{document}\n") < 0) {
         fclose(newStream);
         return ERR_FILEWRITE;
@@ -198,9 +200,9 @@ void BeginReportStep(FILE * reportStream, const treeNode_t * source, const varTa
 
     fprintf(reportStream, "\nИсходное выражение:\n");
 
-    fprintf(reportStream, "\\begin{equation*}\n");
+    fprintf(reportStream, "\\begin{equation*}\n\\adjustbox{max width=\\linewidth}{$\\displaystyle ");
     WriteTexFormula(reportStream, source, table);
-    fprintf(reportStream, "\n\\end{equation*}\n");
+    fprintf(reportStream, "$}\n\\end{equation*}\n");
 
 }
 
@@ -212,11 +214,11 @@ void EndReportStep(FILE * reportStream, const treeNode_t * source, const treeNod
 
     if (MaySkipReport(source)) return;
 
-    fprintf(reportStream, "Полученная производная:\n");
+    // fprintf(reportStream, "Полученная производная:\n");
 
-    fprintf(reportStream, "\\begin{equation*}\n");
+    fprintf(reportStream, "\\begin{equation*}\n\\adjustbox{max width=\\linewidth}{$\\displaystyle ");
     WriteTexFormula(reportStream, derivative, table);
-    fprintf(reportStream, "\n\\end{equation*}\n");
+    fprintf(reportStream, "$}\n\\end{equation*}\n");
 
 }
 
@@ -232,15 +234,15 @@ void ReportStep(FILE * reportStream, const treeNode_t * source, const treeNode_t
 
     fprintf(reportStream, "\nИсходное выражение:\n");
 
-    fprintf(reportStream, "\\begin{equation*}\n");
+    fprintf(reportStream, "\\begin{equation*}\n\\adjustbox{max width=\\linewidth}{$\\displaystyle ");
     WriteTexFormula(reportStream, source, table);
-    fprintf(reportStream, "\n\\end{equation*}\n");
+    fprintf(reportStream, "$}\n\\end{equation*}\n");
 
     fprintf(reportStream, "Полученная производная:\n");
 
-    fprintf(reportStream, "\\begin{equation*}\n");
+    fprintf(reportStream, "\\begin{equation*}\n\\adjustbox{max width=\\linewidth}{$\\displaystyle ");
     WriteTexFormula(reportStream, derivative, table);
-    fprintf(reportStream, "\n\\end{equation*}\n");
+    fprintf(reportStream, "$}\n\\end{equation*}\n");
 }
 
 static bool MaySkipReport(const treeNode_t * node) {

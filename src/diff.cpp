@@ -431,7 +431,7 @@ struct treeNode_t * TakeDerivative(const treeNode_t * node, const DiffContext * 
             if (!operInfo || !operInfo->differentiate) break;
 
             treeNode_t * newDerivative = operInfo->differentiate(node, ctx);
-            // if (expression->error != ERR_OK) printf("Error description");
+            // if (ctx->error != ERR_OK) printf("Error description");
 
             derivative = newDerivative;
 

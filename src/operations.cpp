@@ -88,8 +88,7 @@ static const struct OperationInfo OPERATIONS[OP_COUNT] = {
 
 const struct OperationInfo * GetOperationInfo(operValue_t operNum) {
     
-    // TODO: check operNum < opCount
-    if ((unsigned int)operNum >= (unsigned int)OP_COUNT) return NULL;
+    if (operNum >= OP_COUNT) return NULL;
     if (OPERATIONS[operNum].symbol == NULL) return NULL;
 
     return &OPERATIONS[operNum];
