@@ -53,4 +53,12 @@ treeNode_t * DiffDiv(const treeNode_t * node, const DiffContext * ctx);
 treeNode_t * DiffDeg(const treeNode_t * node, const DiffContext * ctx);
 treeNode_t * DiffLn (const treeNode_t * node, const DiffContext * ctx);
 
+treeNode_t * DiffSin   (const treeNode_t * node, const DiffContext * ctx);
+treeNode_t * DiffCos   (const treeNode_t * node, const DiffContext * ctx);
+treeNode_t * DiffTg    (const treeNode_t * node, const DiffContext * ctx);
+treeNode_t * DiffCtg   (const treeNode_t * node, const DiffContext * ctx);
+treeNode_t * DiffArcSin(const treeNode_t * node, const DiffContext * ctx);
+treeNode_t * DiffArcCos(const treeNode_t * node, const DiffContext * ctx);
+treeNode_t * DiffArcTg (const treeNode_t * node, const DiffContext * ctx);
+
 #endif

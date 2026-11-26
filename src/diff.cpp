@@ -102,6 +102,8 @@ err_t Differentiate(DiffContext * ctx, binTree * result) {
 #define DO_ADD(left, right) (MakeDifNode(NODE_OP, MakeOperValue(OP_ADD), left, right, ctx))
 #define DO_DEG(left, right) (MakeDifNode(NODE_OP, MakeOperValue(OP_DEG), left, right, ctx))
 #define DO_LN(left)         (MakeDifNode(NODE_OP, MakeOperValue(OP_LN),  left, NULL,  ctx))
+#define DO_SIN(left)        (MakeDifNode(NODE_OP, MakeOperValue(OP_SIN), left, NULL,  ctx))
+#define DO_COS(left)        (MakeDifNode(NODE_OP, MakeOperValue(OP_COS), left, NULL,  ctx))
 
 #define DIF_CONST(val)  (MakeDifNode(NODE_CONST, MakeConstValue(val), NULL, NULL, ctx))
 #define DIF_VAR(node)   (DIF_CONST(((node->value.varVal == ctx->diffId) ? 1 : 0)))
@@ -189,6 +191,87 @@ treeNode_t * DiffLn(const treeNode_t * node, const DiffContext * ctx) {
     treeNode_t * diffLeft = DIF_DL;
 
     return DO_DIV(diffLeft, COPY_DL);
+}
+
+treeNode_t * DiffSin(const treeNode_t * node, const DiffContext * ctx) {
+
+    ASSERT(node);
+    ASSERT(ctx);
+    ASSERT(IsIdPossible(ctx->diffId, ctx->table));
+
+    treeNode_t * diffLeft = DIF_DL;
+
+    return DO_MUL( DO_COS(COPY_DL), diffLeft );
+}
+
+treeNode_t * DiffCos(const treeNode_t * node, const DiffContext * ctx) {
+
+    ASSERT(node);
+    ASSERT(ctx);
+    ASSERT(IsIdPossible(ctx->diffId, ctx->table));
+
+    treeNode_t * diffLeft = DIF_DL;
+
+    return DO_MUL( DO_MUL(DIF_CONST(-1), DO_SIN(COPY_DL)), diffLeft );
+}
+
+treeNode_t * DiffTg(const treeNode_t * node, const DiffContext * ctx) {
+
+    ASSERT(node);
+    ASSERT(ctx);
+    ASSERT(IsIdPossible(ctx->diffId, ctx->table));
+
+    treeNode_t * diffLeft = DIF_DL;
+
+    return DO_DIV( diffLeft, DO_DEG(DO_COS(COPY_DL), DIF_CONST(2)) );
+}
+
+treeNode_t * DiffCtg(const treeNode_t * node, const DiffContext * ctx) {
+
+    ASSERT(node);
+    ASSERT(ctx);
+    ASSERT(IsIdPossible(ctx->diffId, ctx->table));
+
+    treeNode_t * diffLeft = DIF_DL;
+
+    return DO_DIV( DO_MUL(DIF_CONST(-1), diffLeft), DO_DEG(DO_SIN(COPY_DL), DIF_CONST(2)) );
+}
+
+treeNode_t * DiffArcSin(const treeNode_t * node, const DiffContext * ctx) {
+
+    ASSERT(node);
+    ASSERT(ctx);
+    ASSERT(IsIdPossible(ctx->diffId, ctx->table));
+
+    treeNode_t * diffLeft = DIF_DL;
+    treeNode_t * denominator = DO_DEG( DO_SUB(DIF_CONST(1), DO_DEG(COPY_DL, DIF_CONST(2))),
+                                       DIF_CONST(0.5) );
+
+    return DO_DIV(diffLeft, denominator);
+}
+
+treeNode_t * DiffArcCos(const treeNode_t * node, const DiffContext * ctx) {
+
+    ASSERT(node);
+    ASSERT(ctx);
+    ASSERT(IsIdPossible(ctx->diffId, ctx->table));
+
+    treeNode_t * diffLeft = DIF_DL;
+    treeNode_t * denominator = DO_DEG( DO_SUB(DIF_CONST(1), DO_DEG(COPY_DL, DIF_CONST(2))),
+                                       DIF_CONST(0.5) );
+
+    return DO_DIV( DO_MUL(DIF_CONST(-1), diffLeft), denominator );
+}
+
+treeNode_t * DiffArcTg(const treeNode_t * node, const DiffContext * ctx) {
+
+    ASSERT(node);
+    ASSERT(ctx);
+    ASSERT(IsIdPossible(ctx->diffId, ctx->table));
+
+    treeNode_t * diffLeft = DIF_DL;
+
+    return DO_DIV( diffLeft, DO_ADD(DIF_CONST(1), DO_DEG(COPY_DL, DIF_CONST(2))) );
 }
 
 static bool DependsOnVar(const treeNode_t * node, varId_t diffId) {

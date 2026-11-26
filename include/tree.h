@@ -32,6 +32,14 @@ enum NODE_OPER {
     OP_DIV,
     OP_DEG,
 
+    OP_SIN,
+    OP_COS,
+    OP_TG,
+    OP_CTG,
+    OP_ARCSIN,
+    OP_ARCCOS,
+    OP_ARCTG,
+
     OP_COUNT,
 };
 

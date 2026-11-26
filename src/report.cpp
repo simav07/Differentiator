@@ -52,6 +52,18 @@ void PrintLn(FILE * texStream, const treeNode_t * node, const varTable_t * table
     fprintf(texStream, ")");
 }
 
+void PrintFunc(FILE * texStream, const treeNode_t * node, const varTable_t * table) {
+
+    ASSERT(texStream);
+    ASSERT(node);
+
+    fprintf(texStream, "\\operatorname{");
+    PrintNodeValue(texStream, node, table);
+    fprintf(texStream, "}(");
+    WriteTexFormula(texStream, node->left, table);
+    fprintf(texStream, ")");
+}
+
 void PrintInfix(FILE * texStream, const treeNode_t * node, const varTable_t * table) {
 
     ASSERT(texStream);
@@ -143,13 +155,13 @@ static bool IsPriority(const treeNode_t * node) {
     if (!node->parent ||
         node->parent->isFictitious) return true;
     if (node->type != NODE_OP)      return true;
-    if (node->parent->value.opVal == OP_LN) return true;
     if (node->parent->value.opVal == OP_DEG && node->parent->right == node) return true;
 
     const OperationInfo * nodeOperInfo = GetOperationInfo(node->value.opVal);
     if (!nodeOperInfo) return true;
     const OperationInfo * parOperInfo  = GetOperationInfo(node->parent->value.opVal);
     if (!parOperInfo) return true;
+    if (parOperInfo->nArgs == 1) return true;
 
     uint8_t parentPriority = parOperInfo->priority;
     uint8_t nodePriority   = nodeOperInfo->priority;
