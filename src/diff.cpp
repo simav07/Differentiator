@@ -3,9 +3,6 @@
 #include "../include/log.h"
 #include "../include/variables.h"
 
-// TODO: fix report writing
-//          make a lot of functions with their printing rules
-
 // TODO: how to collect constants like e, pi and etc
 
 static treeElem_t MakeConstValue(constValue_t value);
@@ -20,6 +17,8 @@ static struct treeNode_t * MakeDifNode(enum NODE_TYPES type, treeElem_t value,
                                        const DiffContext * ctx);
 
 static bool DependsOnVar(const treeNode_t * node, varId_t diffId);
+
+static err_t FoldConstant(treeNode_t * node, constValue_t * result);
 
 
 err_t DiffContextCtor(DiffContext * ctx, const binTree * tree,
@@ -72,6 +71,8 @@ err_t Differentiate(DiffContext * ctx, binTree * result) {
     ASSERT(result);
     ASSERT(result->ficPointer);
 
+    WriteTexTitle(ctx->reportStream, "Вычислим легкую производную.");
+
     treeNode_t * newDerivative = TakeDerivative(ctx->sourceRoot, ctx);
     if (!newDerivative) return ERR_DERIVATIVE;
 
@@ -80,7 +81,94 @@ err_t Differentiate(DiffContext * ctx, binTree * result) {
 
     IS_ERR_OK(TreeVerify(result));
 
+    OptimizeExpression(result);
+
+    WriteTexTitle(ctx->reportStream, "Выражение после упрощения:");
+
+    fprintf(ctx->reportStream, "\\begin{equation*}\n\\adjustbox{max width=\\linewidth}{$\\displaystyle ");
+    WriteTexFormula(ctx->reportStream, result->ficPointer->left, ctx->table);
+    fprintf(ctx->reportStream, "$}\n\\end{equation*}\n");
+
     return ERR_OK;
+}
+
+// ---------------------------------------------------------------
+//  Optimization
+// ---------------------------------------------------------------
+
+err_t OptimizeExpression(binTree * tree) {
+
+    ASSERT(tree);
+    ASSERT(tree->ficPointer);
+    IS_ERR_OK(TreeVerify(tree));
+
+    treeNode_t * root = tree->ficPointer->left;
+
+    bool treeChanged = false;
+
+    constValue_t result = 0;
+    size_t begin_leaves = CountLeaves(root);
+    
+    size_t curr_leaves = begin_leaves;
+
+    do {
+
+        FoldConstant(root, &result);
+        curr_leaves = CountLeaves(root);
+        treeChanged = (curr_leaves == begin_leaves) ? false : true;
+        begin_leaves = curr_leaves;
+
+    } while (treeChanged);
+
+    return TreeVerify(tree);
+}
+
+static err_t FoldConstant(treeNode_t * node, constValue_t * result) {
+
+    ASSERT(node);
+    ASSERT(result);
+    IS_ERR_OK(NodeVerify(node));
+
+    treeNode_t * left   = node->left;
+    treeNode_t * right  = node->right;
+    treeNode_t * parent = node->parent;
+
+    if (node->type == NODE_CONST) {
+        *result = node->value.constVal;
+        return ERR_OK;
+    }
+    if (node->type == NODE_VAR) return ERR_FOLD;
+
+    if (node->type == NODE_OP) {
+
+        const OperationInfo * oper = GetOperationInfo(node->value.opVal);
+        if (!oper || !oper->operation)                      return ERR_GET_OP;
+        if (!left || (oper->nArgs == 2) != (right != NULL)) return ERR_CHILDS;
+
+        constValue_t leftResult = 0;
+        err_t leftStat = FoldConstant(node->left, &leftResult);
+
+        constValue_t rightResult = 0;
+        
+        err_t rightStat = ERR_OK;
+        if (right != NULL)
+            rightStat = FoldConstant(node->right, &rightResult);
+
+        if (leftStat != ERR_OK || rightStat != ERR_OK) return ERR_FOLD;
+
+        IS_ERR_OK(oper->operation(leftResult, rightResult, result));
+        
+        treeNode_t * newNode = CreateNode(NODE_CONST, MakeConstValue(*result));
+        if (!newNode) return ERR_FOLD;
+
+        IS_ERR_OK(UnlinkSubTree(node));
+        IS_ERR_OK(DeleteSubTree(node));
+
+        if (!parent->left)  return AttachLeft(parent, newNode);
+        if (!parent->right) return AttachRight(parent, newNode);
+    }
+
+    return ERR_FOLD;
 }
 
 // ---------------------------------------------------------------
@@ -177,7 +265,7 @@ treeNode_t * DiffDiv(const treeNode_t * node, const DiffContext * ctx) {
 
     return (DO_DIV (                                                 
                 DO_SUB( DO_MUL(diffLeft, COPY_DR), DO_MUL(COPY_DL, diffRight) ),
-                DO_MUL( COPY_DR, COPY_DR ) // TODO: degree ^ 2                                 
+                DO_DEG( COPY_DR, DIF_CONST(2))                                 
                 )                                                            
             );
 }

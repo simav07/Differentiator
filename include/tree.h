@@ -97,6 +97,7 @@ err_t AddNumberNode(binTree * tree, treeElem_t number);
 
 err_t DeleteSubTree(treeNode_t * node);
 err_t UnlinkSubTree(treeNode_t * node);
+size_t CountLeaves(const treeNode_t * node);
 
 void NodeDump (FILE * stream, const treeNode_t * node, const VarTable * table);
 

@@ -161,10 +161,6 @@ err_t TreeDump(FILE * stream, const treeNode_t * node, const varTable_t * table)
     IS_ERR_OK(pathStat);
     if (_mkdir(pictureFolder) != 0 && errno != EEXIST) return ERR_HTML;
 
-    fprintf(stream, "============================================================\n"
-                    "                      TREE DUMP                          %zu\n"
-                    "============================================================\n\n", count);
-
     fprintf(stream, "</pre>\n<details>\n<summary>Node Dump</summary>\n<pre>\n");
     err_t textStat = WriteTextDump(stream, node, table);
     fprintf(stream, "</pre>\n</details>\n<pre>\n");
@@ -268,7 +264,6 @@ static void WriteGraphLinks(FILE * stream, const nodeArray_t * nodes, size_t i) 
         }
     }
 
-    // Keep the two child positions on the same level and in L/R order.
     if (node->left != node && node->right != node &&
         (node->left  == NULL || FindNode(nodes, node->left) > i) &&
         (node->right == NULL || FindNode(nodes, node->right) > i) &&

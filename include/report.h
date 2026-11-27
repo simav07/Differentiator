@@ -22,6 +22,7 @@ void PrintDeg(FILE * texStream, const treeNode_t * node, const VarTable * table)
 void PrintLn (FILE * texStream, const treeNode_t * node, const VarTable * table);
 void PrintFunc(FILE * texStream, const treeNode_t * node, const VarTable * table);
 
+void WriteTexTitle(FILE * texStream, const char * message);
 void ReportStep(FILE * reportStream, const treeNode_t * source,
                  const treeNode_t * derivative, const VarTable * table);
 

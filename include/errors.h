@@ -42,6 +42,7 @@ enum ERRORS {
     ERR_CREATE_TABLE,
     ERR_VALUE,
     ERR_DIF_CTOR,
+    ERR_FOLD,
 
     END,
     CONTINUE,

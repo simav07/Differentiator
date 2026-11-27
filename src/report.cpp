@@ -121,14 +121,16 @@ static void PrintTexLeaf(FILE * texStream, const treeNode_t * node, const varTab
     if (node->type == NODE_VAR) {
         const char * name = GetVarName(node->value.varVal, table);
         if (!name) name = "INVALID_VAR";
+        fprintf(texStream, "%s", name);
+        /*
         for (const char * symbol = name; *symbol; symbol++) {
             if (*symbol == '_') fputc('\\', texStream);
             fputc(*symbol, texStream);
-        }
+        } */
         return;
     }
 
-    const bool negative = node->type == NODE_CONST && node->value.constVal < 0;
+    const bool negative = (node->type == NODE_CONST && node->value.constVal < 0);
     if (negative) fprintf(texStream, "(");
     PrintNodeValue(texStream, node, table);
     if (negative) fprintf(texStream, ")");
@@ -271,4 +273,12 @@ static void PrintDescription(FILE * reportStream, const treeNode_t * node) {
     
     fprintf(reportStream, "%s", operInfo->comment);
 
+}
+
+void WriteTexTitle(FILE * texStream, const char * message) {
+
+    ASSERT(texStream);
+    ASSERT(message);
+
+    fprintf(texStream, "\\section*{%s}\n", message);
 }

@@ -232,6 +232,14 @@ err_t UnlinkSubTree(treeNode_t * node) {
     return ERR_OK;
 }
 
+size_t CountLeaves(const treeNode_t * node) {
+
+    if (!node) return 0;
+    if (!node->left && !node->right) return node->isFictitious ? 0 : 1;
+
+    return CountLeaves(node->left) + CountLeaves(node->right);
+}
+
 void NodeDump(FILE * stream, const treeNode_t * node, const varTable_t * table) {
 
     ASSERT(stream);
