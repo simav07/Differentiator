@@ -33,6 +33,8 @@ err_t DiffContextCtor(DiffContext * ctx, const binTree * tree,
                       const varTable_t * table);
 err_t DiffContextDtor(DiffContext * ctx);
 
+err_t WriteDifReport(DiffContext * ctx, binTree * result);
+
 err_t Differentiate(DiffContext * ctx, binTree * result);
 
 struct treeNode_t * TakeDerivative(const treeNode_t * node, const DiffContext * ctx);

@@ -5,6 +5,10 @@
 #include "errors.h"
 #include "tree.h"
 
+#define BEGIN_EQUATION(stream) fprintf(stream, "\\begin{equation*}\n\\adjustbox" \
+                                                  "{max width=\\linewidth}{$\\displaystyle ")
+#define END_EQUATION(stream)   fprintf(stream, "$}\n\\end{equation*}\n")
+
 struct Report {
     FILE * stream;
     const char * graphFolder;

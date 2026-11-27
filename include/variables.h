@@ -39,4 +39,4 @@ const char * GetVarName(const varId_t id, const varTable_t * table);
 
 bool IsIdPossible(const varId_t id, const varTable_t * table);
 
-#endif
+#endif // VAR_H

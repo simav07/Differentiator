@@ -260,7 +260,7 @@ static err_t GetOperValue(const char * operBuffer, operValue_t * newValue) {
     ASSERT(newValue);
 
     for (int i = 0; i < OP_COUNT; i++) {
-        const OperationInfo * oper = GetOperationInfo((enum NODE_OPER)i);
+        const Operation * oper = GetOperationInfo((enum NODE_OPER)i);
         if (oper && strcmp(operBuffer, oper->symbol) == 0) {
             *newValue = (enum NODE_OPER)i;
             return ERR_OK;
@@ -284,7 +284,7 @@ void PrintNodeValue(FILE * stream, const treeNode_t * node, const varTable_t * t
             break;
         }
         case (NODE_OP): {
-            const OperationInfo * oper = GetOperationInfo(node->value.opVal);
+            const Operation * oper = GetOperationInfo(node->value.opVal);
             fprintf(stream, "%s", oper ? oper->symbol : "INVALID_OP");
             break;
         }

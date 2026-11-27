@@ -135,5 +135,4 @@ bool IsIdPossible(const varId_t id, const varTable_t * table) {
     ASSERT(table);
 
     return id >= 0 && (size_t)id < table->size;
-
 }

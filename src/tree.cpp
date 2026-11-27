@@ -41,7 +41,7 @@ static err_t VerifySubTree(const treeNode_t * node) {
     IS_ERR_OK(verifyStat);
 
     if (node->type == NODE_OP) {
-        const OperationInfo * oper = GetOperationInfo(node->value.opVal);
+        const Operation * oper = GetOperationInfo(node->value.opVal);
         if (oper->nArgs != (node->left != NULL) + (node->right != NULL)) return ERR_CHILDS;
         if (oper->nArgs == 1 && node->left == NULL) return ERR_CHILDS;
     } else if (node->left || node->right) return ERR_CHILDS;

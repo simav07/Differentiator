@@ -147,7 +147,7 @@ void WriteTexFormula(FILE * texStream, const treeNode_t * node, const varTable_t
     }
     if (node->type != NODE_OP) return;
 
-    const OperationInfo * operInfo = GetOperationInfo(node->value.opVal);
+    const Operation * operInfo = GetOperationInfo(node->value.opVal);
     if (!operInfo || !operInfo->texRule) return;
 
     operInfo->texRule(texStream, node, table);
@@ -161,9 +161,9 @@ static bool IsPriority(const treeNode_t * node) {
     if (node->type != NODE_OP)      return true;
     if (node->parent->value.opVal == OP_DEG && node->parent->right == node) return true;
 
-    const OperationInfo * nodeOperInfo = GetOperationInfo(node->value.opVal);
+    const Operation * nodeOperInfo = GetOperationInfo(node->value.opVal);
     if (!nodeOperInfo) return true;
-    const OperationInfo * parOperInfo  = GetOperationInfo(node->parent->value.opVal);
+    const Operation * parOperInfo  = GetOperationInfo(node->parent->value.opVal);
     if (!parOperInfo) return true;
     if (parOperInfo->nArgs == 1) return true;
 
@@ -202,10 +202,9 @@ void BeginReportStep(FILE * reportStream, const treeNode_t * source, const varTa
 
     fprintf(reportStream, "\nИсходное выражение:\n");
 
-    fprintf(reportStream, "\\begin{equation*}\n\\adjustbox{max width=\\linewidth}{$\\displaystyle ");
+    BEGIN_EQUATION(reportStream);
     WriteTexFormula(reportStream, source, table);
-    fprintf(reportStream, "$}\n\\end{equation*}\n");
-
+    END_EQUATION(reportStream);
 }
 
 void EndReportStep(FILE * reportStream, const treeNode_t * source, const treeNode_t * derivative, const varTable_t * table) {
@@ -265,7 +264,7 @@ static void PrintDescription(FILE * reportStream, const treeNode_t * node) {
     treeElem_t value     = node->value;
     if (type != NODE_OP) return;
 
-    const OperationInfo * operInfo = GetOperationInfo(value.opVal);
+    const Operation * operInfo = GetOperationInfo(value.opVal);
     if (!operInfo) {
         fprintf(reportStream, "Хз что за операция\n");
         return;

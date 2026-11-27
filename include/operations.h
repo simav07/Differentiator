@@ -15,7 +15,7 @@ typedef err_t (* operationFunc)(constValue_t left,
                                 constValue_t right,
                                 constValue_t * result);
 
-struct OperationInfo {
+struct Operation {
     const char * symbol;
     uint8_t nArgs;
     uint8_t priority;
@@ -26,7 +26,7 @@ struct OperationInfo {
     const char * comment;
 };
 
-const struct OperationInfo * GetOperationInfo(operValue_t operNum);
+const struct Operation * GetOperationInfo(operValue_t operNum);
 
 
 #endif

@@ -74,7 +74,7 @@ int main(const int argc, char * argv[]) {
         return ERR_DIF_CTOR;
     }
 
-    err_t diffStat = Differentiate(&ctx, &diffTree);
+    err_t diffStat = WriteDifReport(&ctx, &diffTree);
     if (diffStat != ERR_OK) {
         printf(RED "Error of getting a derivative...\n" RESET);
         PRINT_DEBUG(YELLOW "Error code: %d\n" RESET, diffStat);
