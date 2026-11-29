@@ -474,16 +474,17 @@ static err_t EliminateOneDeg(treeNode_t * node) {
 
 /*
 TODO:
-err_t InsertGraphReport(FILE * stream, const binTree * tree, DiffContext * ctx) {
+err_t InsertGraphReport(FILE * stream, DiffContext * ctx, const char * graphName) {
 
     ASSERT(stream);
-    ASSERT(tree);
+    ASSERT(ctx);
+    ASSERT(graphName);
 
-    WriteFormula(ctx->file_formula, tree);
+    const char * path = GetPath(graphName);
 
-    system("python make_graph");
+    WriteTexTitle(stream, "График ...");
 
-    InsertTexImage(stream, filename);
+    InsertTexImage(stream, path);
 
     return ERR_OK;
 }

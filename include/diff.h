@@ -20,6 +20,7 @@ struct DiffContext {
     FILE * reportStream;
     FILE * logStream;
     bool drawGraph;
+    bool drawTangent;
 };
 
 struct CmdArguments {
@@ -28,10 +29,14 @@ struct CmdArguments {
     const char * reportFile;
     const char * diffName;
     bool drawGraph;
+    bool drawTangent;
 };
 
+const char * const CACHE_FOLDER    = "cache";
 const char * const FILE_DATABASE   = "default.txt";
 const char * const DEFAULT_OUTPUT  = "report.tex";
+
+const size_t MAX_SYS_MESSAGE = 512;
 
 const char * const CMD_HELP_INFO = "Use flags: --database <input.txt>\n "
                                    "--output <output.txt>\n "

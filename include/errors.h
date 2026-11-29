@@ -14,6 +14,7 @@ enum ERRORS {
     ERR_LINKED_DELETE,
     ERR_UNLINK,
     ERR_FILEOPEN,
+    ERR_CACHE,
     ERR_FILEWRITE,
     ERR_SNPRINTF,
     ERR_SYSTEM,
@@ -43,6 +44,7 @@ enum ERRORS {
     ERR_VALUE,
     ERR_DIF_CTOR,
     ERR_FOLD,
+    ERR_DRAW,
 
     END,
     CONTINUE,
