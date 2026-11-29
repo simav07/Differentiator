@@ -3,7 +3,8 @@
 
 #include "diff.h"
 
-const char * const PYTHON_PLOT_SCRIPT = "make_graph.py";
+const char * const PLOTS_FOLDER       = "plots";
+const char * const PYTHON_PLOT_SCRIPT = "make_plot.py";
 
 err_t CreatePlotImage(const DiffContext * ctx, const char * picture_name);
 

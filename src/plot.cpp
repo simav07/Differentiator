@@ -2,7 +2,7 @@
 #include "../include/report.h"
 #include "../include/file_io.h"
 
-static const size_t MAX_PATH_LEN = 256;
+static const size_t MAX_PATH_LEN = 1024;
 
 static err_t WriteTempFormula(const char * tmp_filename,
                               const DiffContext * ctx);
@@ -11,7 +11,6 @@ err_t CreatePlotImage(const DiffContext * ctx, const char * picture_name) {
 
     ASSERT(ctx);
     ASSERT(picture_name);
-    // if (!ctx->drawGraph) return ERR_DRAW; !!!!!!!!!!!!
     
     const char * tmp_file = "formula.txt";
     
@@ -20,14 +19,19 @@ err_t CreatePlotImage(const DiffContext * ctx, const char * picture_name) {
 
     IS_ERR_OK(WriteTempFormula(tmp_file_path, ctx));
 
-    // char buffer[MAX_SYS_MESSAGE] = "";
-    // snprintf(buffer, MAX_SYS_MESSAGE, 
-    //                 "python %s %s %s %s %s",
-    //                  PYTHON_PLOT_SCRIPT, picture_name, tmp_file_path,
-    //                  (ctx->drawGraph)   ? "--graph" : "",
-    //                  (ctx->drawTangent) ? "--tang" : "");
-// 
-    // system(buffer);
+    const char * diff_var = GetVarName(ctx->diffId, ctx->table);
+
+    char buffer[MAX_SYS_MESSAGE] = "";
+    int printStat = snprintf(buffer, sizeof(buffer),
+                            "python \"src/%s\" \"%s\" \"%s\" --diffvar \"%s\" %s %s",
+                             PYTHON_PLOT_SCRIPT,
+                             picture_name,
+                             tmp_file_path,
+                             (diff_var != NULL) ? diff_var : "x",
+                             (ctx->drawGraph)   ? "--graph" : "",
+                             (ctx->drawTangent) ? "--tang" : "");
+    if (printStat < 0 || (size_t)printStat >= sizeof(buffer)) return ERR_SNPRINTF;
+    if (system(buffer) != 0) return ERR_SYSTEM;
 
     return ERR_OK;
 };

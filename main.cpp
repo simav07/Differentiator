@@ -2,24 +2,34 @@
 #include "include/report.h"
 #include "include/errors.h"
 #include "include/debug.h"
+#include "include/plot.h"
+
+#include "direct.h"
 
 // TODO: flag --compileTex for compilation pdf after the ending of program
 // TODO: dump with tablet of variables
 
 const char * PDF_REPORT_FOLDER = "pdf_report";
 
+static err_t MakeCacheFolder(const char * folder_name) {
+
+    ASSERT(folder_name);
+
+    if (_mkdir(folder_name) != 0 && errno != EEXIST) return ERR_CACHE;
+
+    return ERR_OK;
+}
+
 int main(const int argc, char * argv[]) {
 
-    const char * database = FILE_DATABASE;
-    const char * reportFile = NULL;
-    const char * diffName = "x";
+    CmdArguments args = {FILE_DATABASE, NULL, "x", false};
 
-    err_t argvStat = ArgvParser(argc, argv, &database, &reportFile, &diffName);
+    err_t argvStat = ArgvParser(argc, argv, &args);
     if (argvStat != ERR_OK) {
-        printf("Use flags: --database <input.txt> --output <output.txt>"
-               " --diffvar <variable> if it is needed\n");
+        printf(CMD_HELP_INFO);
         return argvStat;
     }
+    IS_ERR_OK(MakeCacheFolder(CACHE_FOLDER));
 
     binTree tree = {};
     err_t ctorStat  = TreeCtor(&tree);
@@ -40,7 +50,7 @@ int main(const int argc, char * argv[]) {
         return registerStat;
     }
 
-    err_t restoreStat = LoadTree(database, &tree, &var_table);
+    err_t restoreStat = LoadTree(args.database, &tree, &var_table);
     if (restoreStat != ERR_OK) {
         PRINT_DEBUG("ERROR OF RESTORE\n");
         TreeDtor(&tree);
@@ -48,9 +58,9 @@ int main(const int argc, char * argv[]) {
         return ERR_RESTORE;
     }
 
-    err_t findStat = FindVarId(diffName, &var_table, &diffId);
+    err_t findStat = FindVarId(args.diffName, &var_table, &diffId);
     if (findStat != ERR_OK) {
-        fprintf(stderr, "Unknown differentiation variable: %s\n", diffName);
+        fprintf(stderr, "Unknown differentiation variable: %s\n", args.diffName);
         TreeDtor(&tree);
         DestroyVarTable(&var_table);
         return findStat;
@@ -65,7 +75,7 @@ int main(const int argc, char * argv[]) {
     }
 
     DiffContext ctx = {};
-    err_t ctxStat = DiffContextCtor(&ctx, &tree, reportFile, diffId, &var_table);
+    err_t ctxStat = DiffContextCtor(&ctx, &tree, &args, diffId, &var_table);
     if (ctxStat != ERR_OK) {
         PRINT_DEBUG("ERROR OF DIF CTOR\n");
         TreeDtor(&tree);
@@ -80,14 +90,20 @@ int main(const int argc, char * argv[]) {
         PRINT_DEBUG(YELLOW "Error code: %d\n" RESET, diffStat);
     }
 
-    err_t closeStat = DiffContextDtor(&ctx);
+    const char * pictureName = "test_picture.png";
+    
+    err_t plotStat = CreatePlotImage(&ctx, pictureName);
+    
+    if (plotStat == ERR_OK)
+        plotStat = WriteTexPlot(ctx.reportStream, pictureName);
 
+    DiffContextDtor(&ctx);
     TreeDtor(&tree);
     TreeDtor(&diffTree);
     DestroyVarTable(&var_table);
 
     if (diffStat != ERR_OK) return ERR_DERIVATIVE;
-    IS_ERR_OK(closeStat);
+    if (plotStat != ERR_OK) return plotStat;
 
     // TODO: compile pdf into folder
     // system("pdflatex -interaction=nonstopmode -halt-on-error -output-directory=%s %s", PDF_REPORT_FOLDER, reportStream);

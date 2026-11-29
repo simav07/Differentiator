@@ -1,12 +1,17 @@
 #include "../include/report.h"
 #include "../include/tree_io.h"
 #include "../include/operations.h"
+#include "../include/plot.h"
 
 static bool IsPriority(const treeNode_t * node);
 static bool MaySkipReport(const treeNode_t * node);
 static void PrintDescription(FILE * reportStream, const treeNode_t * node);
 static void PrintTexLeaf(FILE * texStream, const treeNode_t * node, const varTable_t * table);
 
+static err_t GetPicturePath(const char * folder, const char * name,
+                            char * path, size_t length);
+
+static const size_t MAX_PATH = 512;
 // ------------------------------------------------------------
 //   Printing rules
 // ------------------------------------------------------------
@@ -280,4 +285,48 @@ void WriteTexTitle(FILE * texStream, const char * message) {
     ASSERT(message);
 
     fprintf(texStream, "\\section*{%s}\n", message);
+}
+
+err_t WriteTexPlot(FILE * texStream, const char * plot_name) {
+
+    ASSERT(texStream);
+    ASSERT(plot_name);
+
+    char plot_path[MAX_PATH] = "";
+    IS_ERR_OK(GetPicturePath(PLOTS_FOLDER, plot_name, plot_path, MAX_PATH));
+    
+    WriteTexTitle(texStream, "График исходного выражения");
+
+    IS_ERR_OK(InsertTexImage(texStream, plot_path));
+
+    return ERR_OK;
+}
+
+static err_t GetPicturePath(const char * folder, const char * name,
+                            char * path, size_t length) {
+
+    ASSERT(folder);
+    ASSERT(name);
+    ASSERT(path);
+
+    int printStat = snprintf(path, length, "%s/%s", folder, name);
+    if (printStat < 0 || (size_t)printStat >= length) return ERR_SNPRINTF;
+
+    return ERR_OK;
+}
+
+err_t InsertTexImage(FILE * stream, const char * path) {
+
+    ASSERT(stream);
+    ASSERT(path);
+
+    if (fprintf(stream,
+                "\n\\begin{center}\n"
+                "\\includegraphics[width=0.8\\linewidth]{%s}\n"
+                "\\end{center}\n",
+                path) < 0) {
+        return ERR_FILEWRITE;
+    }
+
+    return ERR_OK;
 }

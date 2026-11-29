@@ -30,6 +30,9 @@ void WriteTexTitle(FILE * texStream, const char * message);
 void ReportStep(FILE * reportStream, const treeNode_t * source,
                  const treeNode_t * derivative, const VarTable * table);
 
+err_t WriteTexPlot(FILE * texStream, const char * plot_name);
+err_t InsertTexImage(FILE * stream, const char * path);
+
 // err_t InsertGraphReport(FILE * stream, DiffContext * ctx, const char * graphName);
 
 err_t ReportOpen(FILE ** reportStream,
