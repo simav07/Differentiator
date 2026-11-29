@@ -34,21 +34,33 @@ static err_t EliminateOneDiv (treeNode_t * node, treeNode_t * alive_child);
 static err_t EliminateOneDeg (treeNode_t * node);
 
 err_t DiffContextCtor(DiffContext * ctx, const binTree * tree,
-                      const char * reportFile, varId_t diffId,
+                      const CmdArguments * args, varId_t diffId,
                       const varTable_t * table) {
 
     ASSERT(tree);
     ASSERT(tree->ficPointer);
     ASSERT(ctx);
-    // TODO assert proeban
+    ASSERT(args);
+    ASSERT(table);
     if (!IsIdPossible(diffId, table)) return ERR_DIF_CTOR;
 
     err_t htmlStat = PrepareHTML(&ctx->logStream);
     IS_ERR_OK(htmlStat);
 
+    if (args->drawGraph) {
+        // _mkdir("cache");
+        // FILE * tmp_file_formula = fopen(tmp_filename, "w");
+        // if (!tmp_file_formula) {
+        //     fclose(ctx->logStream);
+        //     return ERR_CTOR;
+        // }
+        // ctx->file_formula = tmp_file_formula;
+        ctx->drawGraph = true;
+    }
+
     err_t reportStat = ReportOpen(&ctx->reportStream,
-                                 (reportFile == NULL) ?
-                                    DEFAULT_OUTPUT : reportFile);
+                                 (args->reportFile == NULL) ?
+                                    DEFAULT_OUTPUT : args->reportFile);
     if (reportStat != ERR_OK) {
         fclose(ctx->logStream);
         ctx->logStream = NULL;
@@ -59,6 +71,7 @@ err_t DiffContextCtor(DiffContext * ctx, const binTree * tree,
     ctx->table = table;
 
     ctx->diffId     = diffId;
+    ctx->drawGraph  = args->drawGraph;
 
     return ERR_OK;
 }
@@ -74,6 +87,10 @@ err_t DiffContextDtor(DiffContext * ctx) {
     err_t closeStat = ReportClose(ctx->reportStream);
     ctx->reportStream = NULL;
     IS_ERR_OK(closeStat);
+
+    if (ctx->drawGraph) {
+        // fclose(ctx->file_formula);
+    }
 
     return logStat;
 }
@@ -454,6 +471,24 @@ static err_t EliminateOneDeg(treeNode_t * node) {
 
     return ERR_OK;
 }
+
+/*
+TODO:
+err_t InsertGraphReport(FILE * stream, const binTree * tree, DiffContext * ctx) {
+
+    ASSERT(stream);
+    ASSERT(tree);
+
+    WriteFormula(ctx->file_formula, tree);
+
+    system("python make_graph");
+
+    InsertTexImage(stream, filename);
+
+    return ERR_OK;
+}
+
+*/
 
 // ---------------------------------------------------------------
 //  DSL (Domain specific language)
@@ -865,19 +900,17 @@ err_t ComputeNode(const varTable_t * table,
     return ERR_COMPUTE;
 }
 
-err_t ArgvParser(int argc, char * argv[], const char ** readFrom, const char ** writeTo,
-                 const char ** diffName) {
+err_t ArgvParser(int argc, char * argv[], CmdArguments * args) {
 
     ASSERT(argv);
     ASSERT(*argv);
-    ASSERT(readFrom);
-    ASSERT(writeTo);
-    ASSERT(diffName);
+    ASSERT(args);
 
     struct option longOptions[] = {
         {"database", required_argument, 0, 'd'},
         {"output",   required_argument, 0, 'o'},
         {"diffvar",  required_argument, 0, 'v'},
+        {"graph",    no_argument,       0, 'g'},
         {0, 0, 0, 0}
     };
 
@@ -886,15 +919,15 @@ err_t ArgvParser(int argc, char * argv[], const char ** readFrom, const char ** 
 
     while ((flag = getopt_long(argc, argv, "d:o:v:", longOptions, &optIndex)) != -1) {
         switch (flag) {
-            case ('d'): *readFrom = optarg; break;
-            case ('o'): *writeTo  = optarg; break;
-            case ('v'): *diffName = optarg; break;
+            case ('d'): args->database   = optarg; break;
+            case ('o'): args->reportFile = optarg; break;
+            case ('v'): args->diffName   = optarg; break;
+            case ('g'): args->drawGraph  = true;   break;
             default: return ERR_INPUT;
         }
     }
 
-    if (!*writeTo) *writeTo = NULL;
-    if (optind != argc || !*readFrom || !**readFrom) return ERR_INPUT;
+    if (optind != argc || !args->database || !*args->database) return ERR_INPUT;
 
     return ERR_OK;
 }

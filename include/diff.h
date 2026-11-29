@@ -19,17 +19,31 @@ struct DiffContext {
 
     FILE * reportStream;
     FILE * logStream;
+    bool drawGraph;
+};
+
+struct CmdArguments {
+
+    const char * database;
+    const char * reportFile;
+    const char * diffName;
+    bool drawGraph;
 };
 
 const char * const FILE_DATABASE   = "default.txt";
 const char * const DEFAULT_OUTPUT  = "report.tex";
+
+const char * const CMD_HELP_INFO = "Use flags: --database <input.txt>\n "
+                                   "--output <output.txt>\n "
+                                   "--diffvar <variable> if it is needed\n "
+                                   "--graph if it is needed\n";
 
 // ---------------------------------------------------------------
 // Functions
 // ---------------------------------------------------------------
 
 err_t DiffContextCtor(DiffContext * ctx, const binTree * tree,
-                      const char * reportFile, varId_t diffId,
+                      const CmdArguments * args, varId_t diffId,
                       const varTable_t * table);
 err_t DiffContextDtor(DiffContext * ctx);
 
@@ -43,8 +57,7 @@ err_t OptimizeExpression(binTree * tree);
 
 err_t ComputeNode(const varTable_t * table, const treeNode_t * node, constValue_t * result);
 
-err_t ArgvParser(int argc, char * argv[], const char ** readFrom, const char ** writeTo,
-                 const char ** diffName);
+err_t ArgvParser(int argc, char * argv[], CmdArguments * args);
 
 // ----------------------------------------------------------
 //   Differentiate functions

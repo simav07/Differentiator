@@ -11,7 +11,7 @@ const size_t MAX_NAME_LEN        = 64;
 
 static char pictureFolder[MAX_PATH_LEN] = "graphs";
 
-static err_t GeneratePictureName(char * pictureName, size_t length, size_t count);
+static err_t GeneratePictureName(char * pictureName, size_t length, size_t count, const char * name);
 static err_t GetPicturePath     (const char * folder, const char * name, char * path, size_t length);
 static err_t GetObjectGraph     (const treeNode_t * node, const char * picturePath, const varTable_t * table);
 static void  InsertObjectGraph  (FILE * stream, const char * picturePath);
@@ -91,7 +91,7 @@ err_t PrepareHTML(FILE ** stream) {
     if (stream == NULL) return ERR_HTML;
     *stream = NULL;
 
-    if (_mkdir("html") != 0 && errno != EEXIST) return ERR_HTML;
+    if (_mkdir("html") != 0 && errno != EEXIST)   return ERR_HTML;
     if (_mkdir("graphs") != 0 && errno != EEXIST) return ERR_HTML;
 
     time_t now = time(NULL);
@@ -123,11 +123,12 @@ err_t PrepareHTML(FILE ** stream) {
     return ERR_OK;
 }
 
-static err_t GeneratePictureName(char * pictureName, size_t length, size_t count) {
+static err_t GeneratePictureName(char * pictureName, size_t length, size_t count, const char * name) {
 
     ASSERT(pictureName);
+    ASSERT(name);
 
-    int printStat = snprintf(pictureName, length, "tree_%zu.png", count);
+    int printStat = snprintf(pictureName, length, "%s_%zu.png", name, count);
     if (printStat < 0 || (size_t)printStat >= length) return ERR_SNPRINTF;
 
     return ERR_OK;
@@ -155,7 +156,7 @@ err_t TreeDump(FILE * stream, const treeNode_t * node, const varTable_t * table)
     char pictureName[MAX_PATH_LEN] = "";
     char picturePath[MAX_PATH_LEN] = "";
 
-    err_t nameStat = GeneratePictureName(pictureName, sizeof(pictureName), count);
+    err_t nameStat = GeneratePictureName(pictureName, sizeof(pictureName), count, "tree");
     IS_ERR_OK(nameStat);
     err_t pathStat = GetPicturePath(pictureFolder, pictureName, picturePath, sizeof(picturePath));
     IS_ERR_OK(pathStat);
