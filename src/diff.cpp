@@ -17,12 +17,20 @@ static struct treeNode_t * MakeDifNode(enum NODE_TYPES type, treeElem_t value,
 
 static bool DependsOnVar(const treeNode_t * node, varId_t diffId);
 
-static err_t FoldConstant(treeNode_t * node, constValue_t * result, bool * is_changed);
-static err_t ConstElimination(treeNode_t * node, constValue_t * result, bool * is_tree_changed);
+struct OptimizationContext {
+    const binTree * tree;
+    const DiffContext * ctx;
+    size_t step;
+    bool is_tree_changed;
+};
+
+static void WriteOptimizationStep(OptimizationContext * report, const char * message);
+static err_t FoldConstant(treeNode_t * node, constValue_t * result, OptimizationContext * report);
+static err_t ConstElimination(treeNode_t * node, constValue_t * result, OptimizationContext * report);
 static err_t EliminateOneConst(treeNode_t * node, treeNode_t * elim_child, treeNode_t * alive_child,
-                               bool * is_tree_changed);
+                               OptimizationContext * report);
 static err_t EliminateZeroConst(treeNode_t * node, treeNode_t * elim_child, treeNode_t * alive_child,
-                                bool * is_tree_changed);
+                                OptimizationContext * report);
 
 static err_t EliminateZeroAdd(treeNode_t * node, treeNode_t * alive_child);
 static err_t EliminateZeroSub(treeNode_t * node, treeNode_t * alive_child);
@@ -99,22 +107,28 @@ err_t WriteDifReport(DiffContext * ctx, binTree * result) {
     ASSERT(ctx);
     ASSERT(result);
     ASSERT(result->ficPointer);
+    
+    FILE * report = ctx->reportStream;
 
-    WriteTexTitle(ctx->reportStream, "Вычислим легкую производную.");
+    WriteTexTitle(report, "Вычислим легкую производную.");
 
-    BEGIN_EQUATION((ctx->reportStream));
-    WriteTexFormula(ctx->reportStream, ctx->sourceRoot, ctx->table);
-    END_EQUATION(ctx->reportStream);
+    BEGIN_EQUATION((report));
+    WriteTexFormula(report, ctx->sourceRoot, ctx->table);
+    END_EQUATION(report);
 
     IS_ERR_OK(Differentiate(ctx, result));
 
-    WriteTexTitle(ctx->reportStream, "Выражение после упрощения:");
+    WriteTexTitle(report, "А теперь простенькое предложение: упростим это выражение.");
 
-    BEGIN_EQUATION((ctx->reportStream));
-    BEGIN_BOXED_EQUATION(ctx->reportStream);
-    WriteTexFormula(ctx->reportStream, result->ficPointer->left, ctx->table);
-    END_BOXED_EQUATION(ctx->reportStream);
-    END_EQUATION(ctx->reportStream);
+    IS_ERR_OK(OptimizeExpression(result, ctx));
+
+    WriteTexTitle(report, "Выражение после упрощения:");
+
+    BEGIN_EQUATION(report);
+    BEGIN_BOXED_EQUATION(report);
+    WriteTexFormula(report, result->ficPointer->left, ctx->table);
+    END_BOXED_EQUATION(report);
+    END_EQUATION(report);
 
     return ERR_OK;
 }
@@ -132,7 +146,7 @@ err_t Differentiate(DiffContext * ctx, binTree * result) {
 
     IS_ERR_OK(TreeVerify(result));
 
-    OptimizeExpression(result);
+    // OptimizeExpression(result);
 
     return ERR_OK;
 }
@@ -141,25 +155,54 @@ err_t Differentiate(DiffContext * ctx, binTree * result) {
 //  Optimization
 // ---------------------------------------------------------------
 
-err_t OptimizeExpression(binTree * tree) {
+err_t OptimizeExpression(binTree * tree, const DiffContext * ctx) {
 
     ASSERT(tree);
     ASSERT(tree->ficPointer);
     ASSERT(TreeVerify(tree));
+    ASSERT(ctx);
+    FILE * report = ctx->reportStream;
+    treeNode_t * dif_root = tree->ficPointer->left;
 
-    bool is_tree_changed = false;
     constValue_t result = 0;
+    OptimizationContext optimization = {tree, ctx, 0, false};
 
     do {
-        is_tree_changed = false;
-        FoldConstant(tree->ficPointer->left, &result, &is_tree_changed);
-        ConstElimination(tree->ficPointer->left, &result, &is_tree_changed);
-    } while (is_tree_changed);
+        optimization.is_tree_changed = false;
+        FoldConstant(dif_root, &result, &optimization);
+        ConstElimination(dif_root, &result, &optimization);
+    } while (optimization.is_tree_changed);
+
+    #ifdef FUN_REPORT
+    if (optimization.step != 0) END_ENUMERATE(report);
+    #endif
+
+    WRITE_TEX_MESSAGE(report, "Готово! Число упрощений: %zu.", optimization.step);
 
     return TreeVerify(tree);
 }
 
-static err_t FoldConstant(treeNode_t * node, constValue_t * result, bool * is_changed) {
+static void WriteOptimizationStep(OptimizationContext * report, const char * message) {
+
+    #ifdef FUN_REPORT
+    FILE * stream = report->ctx->reportStream;
+    if (report->step == 0)
+        BEGIN_ENUMERATE(stream);
+
+    ITEM(stream);
+    fprintf(stream, "%s\n", message);
+    BEGIN_EQUATION(stream);
+    WriteTexFormula(stream, report->tree->ficPointer->left, report->ctx->table);
+    END_EQUATION(stream);
+    #else
+    (void)0;
+    #endif
+
+    report->step++;
+    report->is_tree_changed = true;
+}
+
+static err_t FoldConstant(treeNode_t * node, constValue_t * result, OptimizationContext * report) {
 
     ASSERT(node);
     ASSERT(result);
@@ -182,13 +225,13 @@ static err_t FoldConstant(treeNode_t * node, constValue_t * result, bool * is_ch
         if (!left || (oper->nArgs == 2) != (right != NULL)) return ERR_CHILDS;
 
         constValue_t leftResult = 0;
-        err_t leftStat = FoldConstant(node->left, &leftResult, is_changed);
+        err_t leftStat = FoldConstant(node->left, &leftResult, report);
 
         constValue_t rightResult = 0;
         
         err_t rightStat = ERR_OK;
         if (right != NULL)
-            rightStat = FoldConstant(node->right, &rightResult, is_changed);
+            rightStat = FoldConstant(node->right, &rightResult, report);
 
         if (leftStat != ERR_OK || rightStat != ERR_OK) return ERR_FOLD;
 
@@ -204,18 +247,18 @@ static err_t FoldConstant(treeNode_t * node, constValue_t * result, bool * is_ch
         err_t attachStat = was_left ? AttachLeft(parent, newNode) :
                                       AttachRight(parent, newNode);
         IS_ERR_OK(attachStat);
-        *is_changed = true;
+        WriteOptimizationStep(report, "Свёртка констант.");
         return ERR_OK;
     }
 
     return ERR_FOLD;
 }
 
-static err_t ConstElimination(treeNode_t * node, constValue_t * result, bool * is_tree_changed) {
+static err_t ConstElimination(treeNode_t * node, constValue_t * result, OptimizationContext * report) {
 
     ASSERT(node);
     ASSERT(result);
-    ASSERT(is_tree_changed);
+    ASSERT(report);
 
     NODE_TYPES type     = node->type;
 
@@ -230,11 +273,11 @@ static err_t ConstElimination(treeNode_t * node, constValue_t * result, bool * i
 
         if (!node->left) return ERR_CHILDS;
         constValue_t left_result = -1;
-        err_t leftStat = ConstElimination(node->left, &left_result, is_tree_changed);
+        err_t leftStat = ConstElimination(node->left, &left_result, report);
 
         if (!node->right) return ERR_FOLD;
         constValue_t right_result = -1;
-        err_t rightStat = ConstElimination(node->right, &right_result, is_tree_changed);
+        err_t rightStat = ConstElimination(node->right, &right_result, report);
 
         if (rightStat != ERR_OK && leftStat != ERR_OK) return ERR_FOLD;
         if (!(left_result == 1 || left_result == 0) && 
@@ -242,16 +285,16 @@ static err_t ConstElimination(treeNode_t * node, constValue_t * result, bool * i
 
         if (leftStat == ERR_OK) {
             if (left_result == 1)
-                return EliminateOneConst(node, node->left, node->right, is_tree_changed);
+                return EliminateOneConst(node, node->left, node->right, report);
             if (left_result == 0)
-                return EliminateZeroConst(node, node->left, node->right, is_tree_changed);
+                return EliminateZeroConst(node, node->left, node->right, report);
         }
 
         if (rightStat == ERR_OK) {
             if (right_result == 1)
-                return EliminateOneConst(node, node->right, node->left, is_tree_changed);
+                return EliminateOneConst(node, node->right, node->left, report);
             if (right_result == 0)
-                return EliminateZeroConst(node, node->right, node->left, is_tree_changed);
+                return EliminateZeroConst(node, node->right, node->left, report);
         }
 
     }
@@ -260,13 +303,13 @@ static err_t ConstElimination(treeNode_t * node, constValue_t * result, bool * i
 }
 
 static err_t EliminateOneConst(treeNode_t * node, treeNode_t * elim_child, treeNode_t * alive_child,
-                               bool * is_tree_changed) {
+                               OptimizationContext * report) {
 
     ASSERT(elim_child);
     ASSERT(alive_child);
     ASSERT(node);
     ASSERT(node->parent);
-    ASSERT(is_tree_changed);
+    ASSERT(report);
     ASSERT((elim_child->type == NODE_CONST && elim_child->value.constVal == 1));
     if (elim_child != node->left && elim_child != node->right) return ERR_FOLD;
     if (alive_child != node->left && alive_child != node->right) return ERR_FOLD;
@@ -291,18 +334,18 @@ static err_t EliminateOneConst(treeNode_t * node, treeNode_t * elim_child, treeN
 
     if (elimStat == ERR_FOLD) return ERR_FOLD;
     IS_ERR_OK(elimStat);
-    *is_tree_changed = true;
+    WriteOptimizationStep(report, "Упрощение с единицей.");
     return ERR_OK;
 }
 
 static err_t EliminateZeroConst(treeNode_t * node, treeNode_t * elim_child, treeNode_t * alive_child,
-                                bool * is_tree_changed) {
+                                OptimizationContext * report) {
 
     ASSERT(elim_child);
     ASSERT(alive_child);
     ASSERT(node);
     ASSERT(node->parent);
-    ASSERT(is_tree_changed);
+    ASSERT(report);
     ASSERT((elim_child->type == NODE_CONST && elim_child->value.constVal == 0));
     if (elim_child != node->left && elim_child != node->right) return ERR_FOLD;
     if (alive_child != node->left && alive_child != node->right) return ERR_FOLD;
@@ -330,7 +373,7 @@ static err_t EliminateZeroConst(treeNode_t * node, treeNode_t * elim_child, tree
 
     if (elimStat == ERR_FOLD) return ERR_FOLD;
     IS_ERR_OK(elimStat);
-    *is_tree_changed = true;
+    WriteOptimizationStep(report, "Упрощение с нулём.");
     return ERR_OK;
 }
 
@@ -833,7 +876,6 @@ struct treeNode_t * TakeDerivative(const treeNode_t * node, const DiffContext * 
 
     if (!derivative) return NULL;
 
-    // ReportStep(reportStream, node, derivative);
     EndReportStep(ctx->reportStream, node, derivative, ctx->table);
 
     return derivative;

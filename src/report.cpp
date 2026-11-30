@@ -1,4 +1,5 @@
 #include "../include/report.h"
+#include "../include/diff.h"
 #include "../include/tree_io.h"
 #include "../include/operations.h"
 #include "../include/plot.h"
@@ -239,27 +240,14 @@ void EndReportStep(FILE * reportStream, const treeNode_t * source, const treeNod
 
 }
 
-void ReportStep(FILE * reportStream, const treeNode_t * source, const treeNode_t * derivative, const varTable_t * table) {
+void ReportStep(const DiffContext * ctx, const treeNode_t * source,
+                const treeNode_t * derivative) {
 
-    ASSERT(reportStream);
-    ASSERT(source);
+    ASSERT(ctx);
     ASSERT(derivative);
 
-    if (MaySkipReport(source)) return;
-
-    PrintDescription(reportStream, source);
-
-    fprintf(reportStream, "\nИсходное выражение:\n");
-
-    BEGIN_EQUATION(reportStream);
-    WriteTexFormula(reportStream, source, table);
-    END_EQUATION(reportStream);
-
-    fprintf(reportStream, "Полученная производная:\n");
-
-    BEGIN_EQUATION(reportStream);
-    WriteTexFormula(reportStream, derivative, table);
-    END_EQUATION(reportStream);
+    BeginReportStep(ctx->reportStream, source, ctx->table);
+    EndReportStep(ctx->reportStream, source, derivative, ctx->table);
 }
 
 static bool MaySkipReport(const treeNode_t * node) {
@@ -296,6 +284,14 @@ void WriteTexTitle(FILE * texStream, const char * message) {
     ASSERT(message);
 
     fprintf(texStream, "\\section*{%s}\n", message);
+}
+
+void WriteTexMessage(FILE * texStream, const char * message) {
+
+    ASSERT(texStream);
+    ASSERT(message);
+
+    fprintf(texStream, "\n\n%s\n\n", message);
 }
 
 err_t WriteTexPlot(FILE * texStream, const char * plot_name) {

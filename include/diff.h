@@ -58,7 +58,7 @@ err_t Differentiate(DiffContext * ctx, binTree * result);
 
 struct treeNode_t * TakeDerivative(const treeNode_t * node, const DiffContext * ctx);
 
-err_t OptimizeExpression(binTree * tree);
+err_t OptimizeExpression(binTree * tree, const DiffContext * ctx);
 
 err_t ComputeNode(const varTable_t * table, const treeNode_t * node, constValue_t * result);
 

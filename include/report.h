@@ -5,12 +5,20 @@
 #include "errors.h"
 #include "tree.h"
 
+struct DiffContext;
+
 #define BEGIN_EQUATION(stream) fprintf(stream, "\\begin{equation*}\n\\adjustbox" \
                                                   "{max width=\\linewidth}{$\\displaystyle ")
 #define END_EQUATION(stream)   fprintf(stream, "$}\n\\end{equation*}\n")
 
 #define BEGIN_BOXED_EQUATION(stream) fprintf(stream, "\\boxed{ ")
 #define END_BOXED_EQUATION(stream)   fprintf(stream, "}")
+
+#define BEGIN_ENUMERATE(stream) fprintf(stream, "\\begin{enumerate}\n")
+#define ITEM(stream)            fprintf(stream, "\\item ")
+#define END_ENUMERATE(stream)   fprintf(stream, "\\end{enumerate}\n")
+
+#define WRITE_TEX_MESSAGE(texStream, format, ...) fprintf(texStream, "\n\n" format "\n\n", ##__VA_ARGS__)
 
 struct Report {
     FILE * stream;
@@ -25,6 +33,7 @@ void BeginReportStep(FILE * reportStream, const treeNode_t * source, const VarTa
 void EndReportStep(FILE * reportStream, const treeNode_t * source, const treeNode_t * derivative, const VarTable * table);
 
 void WriteTexFormula(FILE * texStream, const treeNode_t * node, const VarTable * table);
+void WriteTexMessage(FILE * texStream, const char * message);
 
 void PrintInfix(FILE * texStream, const treeNode_t * node, const VarTable * table);
 void PrintDiv(FILE * texStream, const treeNode_t * node, const VarTable * table);
@@ -33,8 +42,8 @@ void PrintLn (FILE * texStream, const treeNode_t * node, const VarTable * table)
 void PrintFunc(FILE * texStream, const treeNode_t * node, const VarTable * table);
 
 void WriteTexTitle(FILE * texStream, const char * message);
-void ReportStep(FILE * reportStream, const treeNode_t * source,
-                 const treeNode_t * derivative, const VarTable * table);
+void ReportStep(const DiffContext * ctx, const treeNode_t * source,
+                const treeNode_t * derivative);
 
 err_t WriteTexPlot(FILE * texStream, const char * plot_name);
 err_t InsertTexImage(FILE * stream, const char * path);
