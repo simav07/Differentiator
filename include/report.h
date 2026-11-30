@@ -9,11 +9,17 @@
                                                   "{max width=\\linewidth}{$\\displaystyle ")
 #define END_EQUATION(stream)   fprintf(stream, "$}\n\\end{equation*}\n")
 
+#define BEGIN_BOXED_EQUATION(stream) fprintf(stream, "\\boxed{ ")
+#define END_BOXED_EQUATION(stream)   fprintf(stream, "}")
+
 struct Report {
     FILE * stream;
     const char * graphFolder;
     size_t step;    
 };
+
+const char * const TEX_REPORT_FOLDER = "tex_report";
+const char * const PDF_REPORT_FOLDER = "pdf_report";
 
 void BeginReportStep(FILE * reportStream, const treeNode_t * source, const VarTable * table);
 void EndReportStep(FILE * reportStream, const treeNode_t * source, const treeNode_t * derivative, const VarTable * table);
@@ -32,6 +38,8 @@ void ReportStep(FILE * reportStream, const treeNode_t * source,
 
 err_t WriteTexPlot(FILE * texStream, const char * plot_name);
 err_t InsertTexImage(FILE * stream, const char * path);
+
+err_t CompilePdfTex(const char * source_folder, const char * filename);
 
 // err_t InsertGraphReport(FILE * stream, DiffContext * ctx, const char * graphName);
 

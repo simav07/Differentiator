@@ -39,7 +39,7 @@ const char * const DEFAULT_OUTPUT  = "report.tex";
 const size_t MAX_SYS_MESSAGE = 512;
 
 const char * const CMD_HELP_INFO = "Use flags: --database <input.txt>\n "
-                                   "--output <output.txt>\n "
+                                   "--output <output.tex>\n "
                                    "--diffvar <variable> if it is needed\n "
                                    "--graph if it is needed\n";
 

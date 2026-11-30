@@ -45,6 +45,7 @@ enum ERRORS {
     ERR_DIF_CTOR,
     ERR_FOLD,
     ERR_DRAW,
+    ERR_COMPILE_TEX,
 
     END,
     CONTINUE,

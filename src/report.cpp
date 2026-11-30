@@ -3,15 +3,20 @@
 #include "../include/operations.h"
 #include "../include/plot.h"
 
+#include <direct.h>
+#include <errno.h>
+#include <string.h>
+
 static bool IsPriority(const treeNode_t * node);
 static bool MaySkipReport(const treeNode_t * node);
 static void PrintDescription(FILE * reportStream, const treeNode_t * node);
 static void PrintTexLeaf(FILE * texStream, const treeNode_t * node, const varTable_t * table);
 
-static err_t GetPicturePath(const char * folder, const char * name,
-                            char * path, size_t length);
+static err_t GetFilePath(const char * folder, const char * name,
+                         char * path, size_t length);
 
 static const size_t MAX_PATH = 512;
+
 // ------------------------------------------------------------
 //   Printing rules
 // ------------------------------------------------------------
@@ -98,7 +103,13 @@ err_t ReportOpen(FILE ** reportStream,
     ASSERT(reportStream);
     ASSERT(filename);
 
-    FILE * newStream = fopen(filename, "w");
+    if (!*filename) return ERR_FILEOPEN;
+
+    char reportPath[MAX_PATH] = "";
+    IS_ERR_OK(GetFilePath(TEX_REPORT_FOLDER, filename, reportPath, MAX_PATH));
+    if (_mkdir(TEX_REPORT_FOLDER) != 0 && errno != EEXIST) return ERR_FILEOPEN;
+
+    FILE * newStream = fopen(reportPath, "w");
     if (newStream == NULL) return ERR_FILEOPEN;
 
     if (fprintf(newStream, "\\documentclass{article}\n"
@@ -220,11 +231,11 @@ void EndReportStep(FILE * reportStream, const treeNode_t * source, const treeNod
 
     if (MaySkipReport(source)) return;
 
-    // fprintf(reportStream, "Полученная производная:\n");
+    fprintf(reportStream, "Полученная производная:\n");
 
-    fprintf(reportStream, "\\begin{equation*}\n\\adjustbox{max width=\\linewidth}{$\\displaystyle ");
+    BEGIN_EQUATION(reportStream);
     WriteTexFormula(reportStream, derivative, table);
-    fprintf(reportStream, "$}\n\\end{equation*}\n");
+    END_EQUATION(reportStream);
 
 }
 
@@ -240,15 +251,15 @@ void ReportStep(FILE * reportStream, const treeNode_t * source, const treeNode_t
 
     fprintf(reportStream, "\nИсходное выражение:\n");
 
-    fprintf(reportStream, "\\begin{equation*}\n\\adjustbox{max width=\\linewidth}{$\\displaystyle ");
+    BEGIN_EQUATION(reportStream);
     WriteTexFormula(reportStream, source, table);
-    fprintf(reportStream, "$}\n\\end{equation*}\n");
+    END_EQUATION(reportStream);
 
     fprintf(reportStream, "Полученная производная:\n");
 
-    fprintf(reportStream, "\\begin{equation*}\n\\adjustbox{max width=\\linewidth}{$\\displaystyle ");
+    BEGIN_EQUATION(reportStream);
     WriteTexFormula(reportStream, derivative, table);
-    fprintf(reportStream, "$}\n\\end{equation*}\n");
+    END_EQUATION(reportStream);
 }
 
 static bool MaySkipReport(const treeNode_t * node) {
@@ -293,7 +304,7 @@ err_t WriteTexPlot(FILE * texStream, const char * plot_name) {
     ASSERT(plot_name);
 
     char plot_path[MAX_PATH] = "";
-    IS_ERR_OK(GetPicturePath(PLOTS_FOLDER, plot_name, plot_path, MAX_PATH));
+    IS_ERR_OK(GetFilePath(PLOTS_FOLDER, plot_name, plot_path, MAX_PATH));
     
     WriteTexTitle(texStream, "График исходного выражения");
 
@@ -302,8 +313,8 @@ err_t WriteTexPlot(FILE * texStream, const char * plot_name) {
     return ERR_OK;
 }
 
-static err_t GetPicturePath(const char * folder, const char * name,
-                            char * path, size_t length) {
+static err_t GetFilePath(const char * folder, const char * name,
+                         char * path, size_t length) {
 
     ASSERT(folder);
     ASSERT(name);
@@ -327,6 +338,23 @@ err_t InsertTexImage(FILE * stream, const char * path) {
                 path) < 0) {
         return ERR_FILEWRITE;
     }
+
+    return ERR_OK;
+}
+
+err_t CompilePdfTex(const char * source_folder, const char * filename) {
+
+    char path[MAX_PATH] = "";
+    IS_ERR_OK(GetFilePath(source_folder, filename, path, MAX_PATH));
+
+    char buffer[MAX_SYS_MESSAGE] = "";
+    int val = snprintf(buffer, MAX_SYS_MESSAGE, "pdflatex -interaction=nonstopmode -halt-on-error"
+                                                " -output-directory=%s %s", PDF_REPORT_FOLDER, path);
+
+    if (val < 0 || val > MAX_SYS_MESSAGE) return ERR_SNPRINTF;
+
+    int sys_stat = system(buffer);
+    if (sys_stat != 0) return ERR_COMPILE_TEX;
 
     return ERR_OK;
 }

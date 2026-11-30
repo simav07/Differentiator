@@ -7,7 +7,6 @@
 
 static treeElem_t MakeConstValue(constValue_t value);
 static treeElem_t MakeVariableValue(varId_t value);
-static treeElem_t MakeVariableValue(varId_t value);
 static treeElem_t MakeOperValue(operValue_t value);
 
 static struct treeNode_t * CopySubTree(treeNode_t * node);
@@ -112,7 +111,9 @@ err_t WriteDifReport(DiffContext * ctx, binTree * result) {
     WriteTexTitle(ctx->reportStream, "Выражение после упрощения:");
 
     BEGIN_EQUATION((ctx->reportStream));
+    BEGIN_BOXED_EQUATION(ctx->reportStream);
     WriteTexFormula(ctx->reportStream, result->ficPointer->left, ctx->table);
+    END_BOXED_EQUATION(ctx->reportStream);
     END_EQUATION(ctx->reportStream);
 
     return ERR_OK;
@@ -472,25 +473,6 @@ static err_t EliminateOneDeg(treeNode_t * node) {
     return ERR_OK;
 }
 
-/*
-TODO:
-err_t InsertGraphReport(FILE * stream, DiffContext * ctx, const char * graphName) {
-
-    ASSERT(stream);
-    ASSERT(ctx);
-    ASSERT(graphName);
-
-    const char * path = GetPath(graphName);
-
-    WriteTexTitle(stream, "График ...");
-
-    InsertTexImage(stream, path);
-
-    return ERR_OK;
-}
-
-*/
-
 // ---------------------------------------------------------------
 //  DSL (Domain specific language)
 // ---------------------------------------------------------------
@@ -763,7 +745,7 @@ static treeNode_t * DiffVarOperExponent(const treeNode_t * node, const DiffConte
 static treeNode_t * DiffOperVarExponent(const treeNode_t * node, const DiffContext * ctx) {
 
     if (N_RIGHT->value.varVal != ctx->diffId) return DiffOperConstExponent(node, ctx);
-    if (!DependsOnVar(N_LEFT, ctx->diffId))  return DiffConstVarExponent(node, ctx);
+    if (!DependsOnVar(N_LEFT, ctx->diffId))   return DiffConstVarExponent(node, ctx);
 
     treeNode_t * diffLeft = DIF_DL;
 

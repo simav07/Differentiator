@@ -6,10 +6,7 @@
 
 #include "direct.h"
 
-// TODO: flag --compileTex for compilation pdf after the ending of program
 // TODO: dump with tablet of variables
-
-const char * PDF_REPORT_FOLDER = "pdf_report";
 
 static err_t MakeCacheFolder(const char * folder_name) {
 
@@ -90,20 +87,23 @@ int main(const int argc, char * argv[]) {
         PRINT_DEBUG(YELLOW "Error code: %d\n" RESET, diffStat);
     }
 
+    // TODO: pictureName into DiffCtor and CreatePlotImage into WriteDifReport ^
     const char * pictureName = "test_picture.png";
     
     err_t plotStat = CreatePlotImage(&ctx, pictureName);
     
     if (plotStat == ERR_OK)
-        plotStat = WriteTexPlot(ctx.reportStream, pictureName);
-
+        plotStat = WriteTexPlot(ctx.reportStream, pictureName);    
+        
     DiffContextDtor(&ctx);
     TreeDtor(&tree);
     TreeDtor(&diffTree);
     DestroyVarTable(&var_table);
-
+    
     if (diffStat != ERR_OK) return ERR_DERIVATIVE;
     if (plotStat != ERR_OK) return plotStat;
+        
+    IS_ERR_OK(CompilePdfTex(TEX_REPORT_FOLDER, args.reportFile));
 
     // TODO: compile pdf into folder
     // system("pdflatex -interaction=nonstopmode -halt-on-error -output-directory=%s %s", PDF_REPORT_FOLDER, reportStream);
