@@ -47,6 +47,7 @@ enum ERRORS {
     ERR_DRAW,
     ERR_COMPILE_TEX,
     ERR_TAILOR,
+    ERR_TAILOR_MEMBER,
 
     END,
     CONTINUE,

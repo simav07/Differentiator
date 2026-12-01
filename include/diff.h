@@ -14,9 +14,9 @@ struct DiffContext {
     const treeNode_t * sourceRoot;
     binTree * tangent;
 
-    varId_t      diffId;
+    varId_t diffId;
     const varTable_t * table;
-    err_t        error;
+    err_t   error;
 
     FILE * reportStream;
     FILE * logStream;
@@ -65,6 +65,7 @@ err_t DiffContextDtor(DiffContext * ctx);
 err_t TailorContextCtor( const DiffContext * diff_ctx, 
                          TailorContext * tailor_ctx, 
                          varTable_t * tailor_table );
+err_t TailorContextDtor(TailorContext * tailor_ctx);
 
 err_t GetTailorExpression(const DiffContext * ctx, size_t order, binTree * result);
 err_t AttachTailorMember(treeNode_t * parent, treeNode_t * member);

@@ -91,12 +91,12 @@ int main(const int argc, char * argv[]) {
     const char * pictureName = "test_picture.png";
     
     err_t plotStat = ERR_OK;
-    if (diffStat == ERR_OK) {
+    if (diffStat == ERR_OK && (ctx.drawGraph || ctx.drawTangent)) {
         plotStat = CreatePlotImage(&ctx, diffTree.ficPointer->left, pictureName);
         if (plotStat == ERR_OK)
             plotStat = WriteTexPlot(ctx.reportStream, pictureName);
     }
-        
+    
     DiffContextDtor(&ctx);
     TreeDtor(&tree);
     TreeDtor(&diffTree);
@@ -104,17 +104,8 @@ int main(const int argc, char * argv[]) {
     
     if (diffStat != ERR_OK) return ERR_DERIVATIVE;
     if (plotStat != ERR_OK) return plotStat;
-        
+
     IS_ERR_OK(CompilePdfTex(TEX_REPORT_FOLDER, args.reportFile));
-
-    // TODO: compile pdf into folder
-    // system("pdflatex -interaction=nonstopmode -halt-on-error -output-directory=%s %s", PDF_REPORT_FOLDER, reportStream);
-
-    // TODO: NEW FUNCTION
-
-    // constValue_t result = 0;
-    // IS_ERR_OK(ComputeNode(diffTree.ficPointer->left, &result));
-    // printf("Result: %lg\n", result);
 
     return 0;
 }

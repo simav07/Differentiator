@@ -102,11 +102,8 @@ err_t WriteDifReport(DiffContext * ctx, binTree * result) {
     ASSERT(ctx);
     ASSERT(result);
     ASSERT(result->ficPointer);
-    
-    FILE * report = ctx->reportStream;
 
-    HTML_MESSAGE(ctx->logStream, "Source expression:");
-    DIF_LOGGING(ctx->logStream, ctx->sourceRoot, ctx->table);
+    FILE * report = ctx->reportStream;
 
     WriteTexTitle(report, "Вычислим легкую производную.");
 
@@ -120,9 +117,6 @@ err_t WriteDifReport(DiffContext * ctx, binTree * result) {
 
     IS_ERR_OK(OptimizeExpression(result, ctx));
 
-    HTML_MESSAGE(ctx->logStream, "Simplified derivative:");
-    DIF_LOGGING(ctx->logStream, result->ficPointer->left, ctx->table);
-
     WriteTexTitle(report, "Выражение после упрощения:");
 
     BEGIN_EQUATION(report);
@@ -131,13 +125,13 @@ err_t WriteDifReport(DiffContext * ctx, binTree * result) {
     END_BOXED_EQUATION(report);
     END_EQUATION(report);
 
+    WriteTexTitle(report, "Господин Тейлор");
+    WRITE_TEX_MESSAGE(report, "Разложим исходное выражение по формуле Тейлора в окрестности точки $x = 0$");
+
     // FIXME: hardcode
     binTree tailor_tree = {};
     TreeCtor(&tailor_tree);
     IS_ERR_OK(GetTailorExpression(ctx, 5, &tailor_tree));
-
-    HTML_MESSAGE(ctx->logStream, "Taylor polynomial:");
-    DIF_LOGGING(ctx->logStream, tailor_tree.ficPointer->left, ctx->table);
 
     BEGIN_BOXED_EQUATION(report);
     WriteTexFormula(report, tailor_tree.ficPointer->left, ctx->table);
@@ -150,6 +144,9 @@ err_t Differentiate(const DiffContext * ctx, binTree * result) {
 
     ASSERT(ctx);
     ASSERT(result);
+
+    HTML_MESSAGE(ctx->logStream, "Source expression:");
+    DIF_LOGGING(ctx->logStream, ctx->sourceRoot, ctx->table);
 
     treeNode_t * newDerivative = TakeDerivative(ctx->sourceRoot, ctx);
     if (!newDerivative) return ERR_DERIVATIVE;
@@ -189,22 +186,27 @@ err_t GetTailorExpression(const DiffContext * ctx, size_t order, binTree * resul
     if (!const_node) return ERR_TAILOR;
     IS_ERR_OK(AttachLeft(curr_parent->left, const_node));
 
+    // binTree tmp_tree = {};
+    // TreeCtor(&tmp_tree);
+
     curr_parent = curr_parent->left;
 
     for (size_t i = 0; i < order; i++) {
-    
+
         tailor_ctx.count = i + 1;
         treeNode_t * newDerivative = TakeDerivative(curr_expression, ctx);
         if (!newDerivative) return ERR_TAILOR;
         tailor_ctx.derivative = newDerivative;
-
+        
         treeNode_t * member = CreateTailorMember(&tailor_ctx, ctx);
         if (!member) {
-            // TailorContextDtor();
+            TailorContextDtor(&tailor_ctx);
             // DeleteSubTree(curr_expression);
+            return ERR_TAILOR_MEMBER;
         }
         IS_ERR_OK(AttachTailorMember(curr_parent, member));
-
+        
+        // IS_ERR_OK(OptimizeExpression(result, ctx));
         curr_expression = newDerivative;
     }
     
@@ -239,6 +241,20 @@ err_t TailorContextCtor( const DiffContext * diff_ctx,
     return ERR_OK;
 }
 
+err_t TailorContextDtor(TailorContext * tailor_ctx) {
+
+    ASSERT(tailor_ctx);
+
+    err_t deleteStat = ERR_OK;
+    if (tailor_ctx->derivative)
+        deleteStat = DeleteSubTree(tailor_ctx->derivative);
+
+    DestroyVarTable(tailor_ctx->table);
+    *tailor_ctx = {};
+
+    return deleteStat;
+}
+
 // ---------------------------------------------------------------
 //  Optimization
 // ---------------------------------------------------------------
@@ -266,7 +282,11 @@ err_t OptimizeExpression(binTree * tree, const DiffContext * ctx) {
 
     WRITE_TEX_MESSAGE(report, "Готово! Число упрощений: %zu.", optimization.step);
 
-    return TreeVerify(tree);
+    IS_ERR_OK(TreeVerify(tree));
+    HTML_MESSAGE(ctx->logStream, "Expression after optimization:");
+    DIF_LOGGING(ctx->logStream, tree->ficPointer->left, ctx->table);
+
+    return ERR_OK;
 }
 
 static void WriteOptimizationStep(OptimizationContext * report, const char * message) {
