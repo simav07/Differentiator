@@ -37,32 +37,38 @@ def ParseArguments(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("picture_name")
     parser.add_argument("formula_path", type=Path)
+    parser.add_argument("derivative_path", type=Path)
     parser.add_argument("--diffvar", default="x")
     parser.add_argument("--graph", action="store_true")
-    parser.add_argument("--tang", action="store_true")
+    parser.add_argument("--tang", type=float)
     return parser.parse_args(argv)
 
-def CreateGraph(tex_str, var_name, x_range, out_dir, filename):
+def ParseTexFormula(tex_str):
+    for name, command in LATEX_FUNCTIONS.items():
+        tex_str = tex_str.replace(r"\operatorname{" + name + "}", command)
+    return parse_latex(tex_str)
+
+
+def CreateGraph(tex_str, derivative_tex, var_name, x_range, out_dir, filename, tangent_point=None):
 
     try:
-
-        sympy_tex = tex_str
-        for name, command in LATEX_FUNCTIONS.items():
-            sympy_tex = sympy_tex.replace(r"\operatorname{" + name + "}", command)
-        
-        expr = parse_latex(sympy_tex)
-
         var_symbol = sp.Symbol(var_name)
+        expr = ParseTexFormula(tex_str)
+        derivative_expr = ParseTexFormula(derivative_tex)
         f = sp.lambdify(var_symbol, expr, modules=['numpy'])
+        derivative = sp.lambdify(var_symbol, derivative_expr, modules=['numpy'])
 
         x_vals = np.linspace(x_range[0], x_range[1], 1000)
         y_vals = f(x_vals)
+
+        t_vals = f(tangent_point) + derivative(tangent_point) * (x_vals - tangent_point) # broadcasting
 
         if np.isscalar(y_vals):
             y_vals = np.full_like(x_vals, y_vals)
 
         fig, ax = plt.subplots(figsize=(10, 6))
         ax.plot(x_vals, y_vals, label=f"$f({var_name}) = {tex_str}$", color='#1f77b4', linewidth=2)
+        ax.plot(x_vals, t_vals, label=f"$t({var_name}) = {derivative_tex}$", color="red", linewidth=2)
 
         ax.axhline(0, color='black', linewidth=1)
         ax.axvline(0, color='black', linewidth=1)
@@ -79,27 +85,21 @@ def CreateGraph(tex_str, var_name, x_range, out_dir, filename):
         plt.savefig(full_path, dpi=300, bbox_inches='tight')
         plt.close(fig)
         
-        print(f"Успешно сохранено: {full_path}")
+        print(f"Image saved: {full_path}")
 
     except Exception as e:
-        print(f"Ошибка при построении графика для '{tex_str}': {e}", file=sys.stderr)
+        print(f"Error of building a plot for '{tex_str}': {e}", file=sys.stderr)
         return False
 
     return True
 
 
 args = ParseArguments()
-if args.tang:
-    print("Построение касательной пока не реализовано.", file=sys.stderr)
-    sys.exit(1)
-if not args.graph:
+if not args.graph and args.tang is None:
     sys.exit(0)
 
-try:
-    tex_formula = args.formula_path.read_text(encoding="utf-8").strip()
-except (OSError, UnicodeError) as error:
-    print(f"Не удалось прочитать {args.formula_path}: {error}", file=sys.stderr)
-    sys.exit(1)
+tex_formula = args.formula_path.read_text(encoding="utf-8").strip()
+tex_derivative = args.derivative_path.read_text(encoding="utf-8").strip()
 
-if not CreateGraph(tex_formula, args.diffvar, X_RANGE, OUTPUT_DIR, args.picture_name):
+if not CreateGraph(tex_formula, tex_derivative, args.diffvar, X_RANGE, OUTPUT_DIR, args.picture_name, args.tang):
     sys.exit(1)

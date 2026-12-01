@@ -3,13 +3,15 @@
 #include "../include/log.h"
 #include "../include/variables.h"
 
+#include <errno.h>
+
 // TODO: how to collect constants like e, pi and etc
 
 static treeElem_t MakeConstValue(constValue_t value);
 static treeElem_t MakeVariableValue(varId_t value);
 static treeElem_t MakeOperValue(operValue_t value);
 
-static struct treeNode_t * CopySubTree(treeNode_t * node);
+static struct treeNode_t * CopySubTree(const treeNode_t * node);
 
 static struct treeNode_t * MakeDifNode(enum NODE_TYPES type, treeElem_t value,
                                        treeNode_t * left, treeNode_t * right,
@@ -24,7 +26,7 @@ struct OptimizationContext {
     bool is_tree_changed;
 };
 
-static void WriteOptimizationStep(OptimizationContext * report, const char * message);
+static void  WriteOptimizationStep(OptimizationContext * report, const char * message);
 static err_t FoldConstant(treeNode_t * node, constValue_t * result, OptimizationContext * report);
 static err_t ConstElimination(treeNode_t * node, constValue_t * result, OptimizationContext * report);
 static err_t EliminateOneConst(treeNode_t * node, treeNode_t * elim_child, treeNode_t * alive_child,
@@ -34,11 +36,13 @@ static err_t EliminateZeroConst(treeNode_t * node, treeNode_t * elim_child, tree
 
 static err_t EliminateZeroAdd(treeNode_t * node, treeNode_t * alive_child);
 static err_t EliminateZeroSub(treeNode_t * node, treeNode_t * alive_child);
-static err_t EliminateZeroMul(treeNode_t * node, treeNode_t * elim_child);
+static err_t ReplaceWithZero(treeNode_t * node, treeNode_t * elim_child);
 static err_t EliminateZeroDeg(treeNode_t * node, treeNode_t * elim_child);
 static err_t EliminateOneMul (treeNode_t * node, treeNode_t * alive_child);
-static err_t EliminateOneDiv (treeNode_t * node, treeNode_t * alive_child);
+static err_t EliminateOneDiv (treeNode_t * node);
 static err_t EliminateOneDeg (treeNode_t * node);
+
+static err_t Factorial(size_t n, constValue_t * result);
 
 err_t DiffContextCtor(DiffContext * ctx, const binTree * tree,
                       const CmdArguments * args, varId_t diffId,
@@ -54,17 +58,6 @@ err_t DiffContextCtor(DiffContext * ctx, const binTree * tree,
     err_t htmlStat = PrepareHTML(&ctx->logStream);
     IS_ERR_OK(htmlStat);
 
-    if (args->drawGraph) {
-        // _mkdir("cache");
-        // FILE * tmp_file_formula = fopen(tmp_filename, "w");
-        // if (!tmp_file_formula) {
-        //     fclose(ctx->logStream);
-        //     return ERR_CTOR;
-        // }
-        // ctx->file_formula = tmp_file_formula;
-        ctx->drawGraph = true;
-    }
-
     err_t reportStat = ReportOpen(&ctx->reportStream,
                                  (args->reportFile == NULL) ?
                                     DEFAULT_OUTPUT : args->reportFile);
@@ -77,8 +70,10 @@ err_t DiffContextCtor(DiffContext * ctx, const binTree * tree,
     ctx->sourceRoot = tree->ficPointer->left;
     ctx->table = table;
 
-    ctx->diffId     = diffId;
-    ctx->drawGraph  = args->drawGraph;
+    ctx->diffId       = diffId;
+    ctx->drawGraph    = args->drawGraph;
+    ctx->drawTangent  = args->drawTangent;
+    ctx->tangentPoint = args->tangentPoint;
 
     return ERR_OK;
 }
@@ -110,6 +105,9 @@ err_t WriteDifReport(DiffContext * ctx, binTree * result) {
     
     FILE * report = ctx->reportStream;
 
+    HTML_MESSAGE(ctx->logStream, "Source expression:");
+    DIF_LOGGING(ctx->logStream, ctx->sourceRoot, ctx->table);
+
     WriteTexTitle(report, "Вычислим легкую производную.");
 
     BEGIN_EQUATION((report));
@@ -122,6 +120,9 @@ err_t WriteDifReport(DiffContext * ctx, binTree * result) {
 
     IS_ERR_OK(OptimizeExpression(result, ctx));
 
+    HTML_MESSAGE(ctx->logStream, "Simplified derivative:");
+    DIF_LOGGING(ctx->logStream, result->ficPointer->left, ctx->table);
+
     WriteTexTitle(report, "Выражение после упрощения:");
 
     BEGIN_EQUATION(report);
@@ -130,10 +131,22 @@ err_t WriteDifReport(DiffContext * ctx, binTree * result) {
     END_BOXED_EQUATION(report);
     END_EQUATION(report);
 
+    // FIXME: hardcode
+    binTree tailor_tree = {};
+    TreeCtor(&tailor_tree);
+    IS_ERR_OK(GetTailorExpression(ctx, 5, &tailor_tree));
+
+    HTML_MESSAGE(ctx->logStream, "Taylor polynomial:");
+    DIF_LOGGING(ctx->logStream, tailor_tree.ficPointer->left, ctx->table);
+
+    BEGIN_BOXED_EQUATION(report);
+    WriteTexFormula(report, tailor_tree.ficPointer->left, ctx->table);
+    END_BOXED_EQUATION(report);
+
     return ERR_OK;
 }
 
-err_t Differentiate(DiffContext * ctx, binTree * result) {
+err_t Differentiate(const DiffContext * ctx, binTree * result) {
 
     ASSERT(ctx);
     ASSERT(result);
@@ -146,7 +159,82 @@ err_t Differentiate(DiffContext * ctx, binTree * result) {
 
     IS_ERR_OK(TreeVerify(result));
 
-    // OptimizeExpression(result);
+    return ERR_OK;
+}
+
+
+err_t GetTailorExpression(const DiffContext * ctx, size_t order, binTree * result) {
+
+    ASSERT(ctx);
+    ASSERT(result);
+    ASSERT(!result->ficPointer->left);
+
+    const constValue_t tailor_value = 0;
+    varTable_t table = {};
+    varId_t var_id   = 0;
+
+    IS_ERR_OK(CreateVarTable(&table));
+
+    TailorContext tailor_ctx = {};
+    IS_ERR_OK(TailorContextCtor(ctx, &tailor_ctx, &table));
+    
+    treeNode_t * curr_parent     = result->ficPointer;
+    treeNode_t * curr_expression = CopySubTree(ctx->sourceRoot);
+
+    const treeElem_t add_oper = MakeOperValue(OP_ADD);
+    IS_ERR_OK(AttachLeft(curr_parent, CreateNode(NODE_OP, add_oper)));
+    constValue_t start_value = 0;
+    IS_ERR_OK(ComputeNode(&table, ctx->sourceRoot, &start_value));
+    treeNode_t * const_node = CreateNode(NODE_CONST, MakeConstValue(start_value));
+    if (!const_node) return ERR_TAILOR;
+    IS_ERR_OK(AttachLeft(curr_parent->left, const_node));
+
+    curr_parent = curr_parent->left;
+
+    for (size_t i = 0; i < order; i++) {
+    
+        tailor_ctx.count = i + 1;
+        treeNode_t * newDerivative = TakeDerivative(curr_expression, ctx);
+        if (!newDerivative) return ERR_TAILOR;
+        tailor_ctx.derivative = newDerivative;
+
+        treeNode_t * member = CreateTailorMember(&tailor_ctx, ctx);
+        if (!member) {
+            // TailorContextDtor();
+            // DeleteSubTree(curr_expression);
+        }
+        IS_ERR_OK(AttachTailorMember(curr_parent, member));
+
+        curr_expression = newDerivative;
+    }
+    
+    IS_ERR_OK(OptimizeExpression(result, ctx));
+    
+    return ERR_OK;
+}
+
+err_t TailorContextCtor( const DiffContext * diff_ctx, 
+                         TailorContext * tailor_ctx, 
+                         varTable_t * tailor_table ) {
+
+    ASSERT(diff_ctx);
+    ASSERT(tailor_ctx);
+    ASSERT(tailor_table);
+    ASSERT(diff_ctx->table);
+    ASSERT(diff_ctx->table->variables);
+
+    varId_t diff_id = diff_ctx->diffId;
+    ASSERT(IsIdPossible(diff_id, diff_ctx->table));
+
+    const constValue_t tailor_value = 0;
+    varId_t var_id = 0;
+
+    IS_ERR_OK(RegisterVariable(tailor_table, diff_ctx->table->variables[diff_id].name, &var_id));
+    IS_ERR_OK(SetVarValue(var_id, tailor_table, tailor_value));
+
+    tailor_ctx->count = 0;
+    tailor_ctx->table = tailor_table;
+    tailor_ctx->derivative = NULL;
 
     return ERR_OK;
 }
@@ -162,15 +250,14 @@ err_t OptimizeExpression(binTree * tree, const DiffContext * ctx) {
     ASSERT(TreeVerify(tree));
     ASSERT(ctx);
     FILE * report = ctx->reportStream;
-    treeNode_t * dif_root = tree->ficPointer->left;
 
     constValue_t result = 0;
     OptimizationContext optimization = {tree, ctx, 0, false};
 
     do {
         optimization.is_tree_changed = false;
-        FoldConstant(dif_root, &result, &optimization);
-        ConstElimination(dif_root, &result, &optimization);
+        FoldConstant(tree->ficPointer->left, &result, &optimization);
+        ConstElimination(tree->ficPointer->left, &result, &optimization);
     } while (optimization.is_tree_changed);
 
     #ifdef FUN_REPORT
@@ -234,6 +321,7 @@ static err_t FoldConstant(treeNode_t * node, constValue_t * result, Optimization
             rightStat = FoldConstant(node->right, &rightResult, report);
 
         if (leftStat != ERR_OK || rightStat != ERR_OK) return ERR_FOLD;
+        if (node->value.opVal == OP_DIV) return ERR_FOLD;
 
         IS_ERR_OK(oper->operation(leftResult, rightResult, result));
         
@@ -323,7 +411,7 @@ static err_t EliminateOneConst(treeNode_t * node, treeNode_t * elim_child, treeN
             elimStat = EliminateOneMul(node, alive_child);
             break;
         case (OP_DIV):
-            elimStat = EliminateOneDiv(node, alive_child);
+            elimStat = EliminateOneDiv(node);
             break;
         case (OP_DEG):
             elimStat = EliminateOneDeg(node);
@@ -362,7 +450,13 @@ static err_t EliminateZeroConst(treeNode_t * node, treeNode_t * elim_child, tree
             elimStat = EliminateZeroSub(node, alive_child);
             break;
         case (OP_MUL):
-            elimStat = EliminateZeroMul(node, elim_child);
+            elimStat = ReplaceWithZero(node, elim_child);
+            break;
+        case (OP_DIV):
+            if (elim_child != node->left || alive_child->type != NODE_CONST ||
+                alive_child->value.constVal == 0 || !isfinite(alive_child->value.constVal))
+                return ERR_FOLD;
+            elimStat = ReplaceWithZero(node, elim_child);
             break;
         case (OP_DEG):
             elimStat = EliminateZeroDeg(node, elim_child);
@@ -416,7 +510,7 @@ static err_t EliminateZeroSub(treeNode_t * node, treeNode_t * alive_child) {
     return ERR_OK;
 }
 
-static err_t EliminateZeroMul(treeNode_t * node, treeNode_t * elim_child) {
+static err_t ReplaceWithZero(treeNode_t * node, treeNode_t * elim_child) {
 
     ASSERT(node);
     ASSERT(elim_child);
@@ -476,15 +570,17 @@ static err_t EliminateOneMul(treeNode_t * node, treeNode_t * alive_child) {
     return ERR_OK;
 }
 
-static err_t EliminateOneDiv(treeNode_t * node, treeNode_t * alive_child) {
+static err_t EliminateOneDiv(treeNode_t * node) {
 
     ASSERT(node);
-    ASSERT(alive_child);
     ASSERT(node->parent);
+    ASSERT(node->left);
+    ASSERT(node->right);
 
-    if (alive_child != node->left) return ERR_FOLD;
+    if (node->right->type != NODE_CONST || node->right->value.constVal != 1) return ERR_FOLD;
 
     treeNode_t * parent = node->parent;
+    treeNode_t * alive_child = node->left;
     const bool was_left = parent->left == node;
 
     IS_ERR_OK(UnlinkSubTree(node));
@@ -556,6 +652,74 @@ static err_t EliminateOneDeg(treeNode_t * node) {
 // ------------------------------------------------------------------
 //   Differentiate functions
 // ------------------------------------------------------------------
+
+static err_t Factorial(size_t n, constValue_t * result) {
+
+    ASSERT(result);
+
+    if (n <= 1) {
+        *result = 1;
+        return ERR_OK;
+    }
+
+    err_t status = Factorial(n - 1, result);
+    IS_ERR_OK(status);
+    *result *= n;
+    return ERR_OK;
+}
+
+treeNode_t * CreateTailorMember(TailorContext * tailor_ctx,
+                                const DiffContext * ctx) {
+
+    ASSERT(tailor_ctx);
+    ASSERT(ctx);
+
+    constValue_t coeff_value = 0;
+    if (ComputeNode(tailor_ctx->table, tailor_ctx->derivative, &coeff_value) != ERR_OK)
+        return NULL;
+
+    constValue_t factorial = 0;
+    if (Factorial(tailor_ctx->count, &factorial) != ERR_OK)
+        return NULL;
+    
+    treeNode_t * coeff    =  CreateNode(NODE_CONST, MakeConstValue(coeff_value));
+    treeNode_t * var_node =  CreateNode(NODE_VAR,   MakeVariableValue(ctx->diffId));
+    treeNode_t * deg_value = CreateNode(NODE_CONST, MakeConstValue(tailor_ctx->count));
+    treeNode_t * divisor   = CreateNode(NODE_CONST, MakeConstValue(factorial));
+
+    if (!coeff || !var_node || !deg_value || !divisor) {
+        free(coeff);
+        free(var_node);
+        free(deg_value);
+        free(divisor);
+        return NULL;
+    }
+    
+    return DO_MUL(
+        DO_DIV(coeff, divisor),
+        DO_DEG(var_node, deg_value)
+    );
+}
+
+err_t AttachTailorMember(treeNode_t * parent, treeNode_t * member) {
+
+    ASSERT(parent);
+    ASSERT(member);
+
+    treeNode_t * old_child = parent->right;
+
+    if (!old_child) return AttachRight(parent, member);
+    UnlinkSubTree(old_child);
+
+    const treeElem_t add_oper = MakeOperValue(OP_ADD);
+    treeNode_t * new_oper     = CreateNode(NODE_OP, add_oper);
+
+    IS_ERR_OK(AttachRight(parent, new_oper));
+    IS_ERR_OK(AttachLeft(new_oper, old_child));
+    IS_ERR_OK(AttachRight(new_oper, member));
+
+    return ERR_OK;
+}
 
 treeNode_t * DiffAdd(const treeNode_t * node, const DiffContext * ctx) {
 
@@ -845,9 +1009,6 @@ struct treeNode_t * TakeDerivative(const treeNode_t * node, const DiffContext * 
     ASSERT(ctx);
     ASSERT(IsIdPossible(ctx->diffId, ctx->table));
 
-    HTML_MESSAGE(ctx->logStream, "The current subtree for differentiation:");
-    DIF_LOGGING(ctx->logStream, node, ctx->table);
-
     BeginReportStep(ctx->reportStream, node, ctx->table);
 
     treeNode_t * derivative = NULL;
@@ -925,6 +1086,19 @@ err_t ComputeNode(const varTable_t * table,
     return ERR_COMPUTE;
 }
 
+static err_t ParseTangentPoint(const char * argument, CmdArguments * args) {
+
+    char * end = NULL;
+    errno = 0;
+    constValue_t value = strtod(argument, &end);
+    if (*end != '\0' || !isfinite(value))
+        return ERR_INPUT;
+
+    args->drawTangent  = true;
+    args->tangentPoint = value;
+    return ERR_OK;
+}
+
 err_t ArgvParser(int argc, char * argv[], CmdArguments * args) {
 
     ASSERT(argv);
@@ -936,6 +1110,7 @@ err_t ArgvParser(int argc, char * argv[], CmdArguments * args) {
         {"output",   required_argument, 0, 'o'},
         {"diffvar",  required_argument, 0, 'v'},
         {"graph",    no_argument,       0, 'g'},
+        {"tang",     required_argument, 0, 't'},
         {0, 0, 0, 0}
     };
 
@@ -948,6 +1123,10 @@ err_t ArgvParser(int argc, char * argv[], CmdArguments * args) {
             case ('o'): args->reportFile = optarg; break;
             case ('v'): args->diffName   = optarg; break;
             case ('g'): args->drawGraph  = true;   break;
+            case ('t'): {
+                IS_ERR_OK(ParseTangentPoint(optarg, args));
+                break;
+            }
             default: return ERR_INPUT;
         }
     }
@@ -996,13 +1175,10 @@ static struct treeNode_t * MakeDifNode( enum NODE_TYPES type,
     if (left)  left->parent  = newNode;
     if (right) right->parent = newNode;
 
-    HTML_MESSAGE(ctx->logStream, "The new differs node is:");
-    DIF_LOGGING(ctx->logStream, newNode, ctx->table);
-    
     return newNode;
 }
 
-static struct treeNode_t * CopySubTree(treeNode_t * node) {
+static struct treeNode_t * CopySubTree(const treeNode_t * node) {
 
     ASSERT(node);
 

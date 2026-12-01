@@ -4,50 +4,65 @@
 
 static const size_t MAX_PATH_LEN = 1024;
 
-static err_t WriteTempFormula(const char * tmp_filename,
-                              const DiffContext * ctx);
+static err_t WriteTempFormula(const char * file_path, const treeNode_t * root,
+                              const varTable_t * table);
 
-err_t CreatePlotImage(const DiffContext * ctx, const char * picture_name) {
+err_t CreatePlotImage(const DiffContext * ctx, const treeNode_t * derivative,
+                      const char * picture_name) {
 
     ASSERT(ctx);
+    ASSERT(derivative);
     ASSERT(picture_name);
-    
-    const char * tmp_file = "formula.txt";
-    
-    char tmp_file_path[MAX_PATH_LEN] = "";
-    IS_ERR_OK(GetCacheFile(tmp_file, tmp_file_path, MAX_PATH_LEN));
 
-    IS_ERR_OK(WriteTempFormula(tmp_file_path, ctx));
+    char formula_path[MAX_PATH_LEN]    = "";
+    char derivative_path[MAX_PATH_LEN] = "";
+
+    IS_ERR_OK(GetCacheFile("formula.txt", formula_path, MAX_PATH_LEN));
+    IS_ERR_OK(GetCacheFile("derivative.txt", derivative_path, MAX_PATH_LEN));
+
+    err_t formulaStat = WriteTempFormula(formula_path, ctx->sourceRoot, ctx->table);
+    IS_ERR_OK(formulaStat);
+    err_t derivativeStat = WriteTempFormula(derivative_path, derivative, ctx->table);
+    IS_ERR_OK(derivativeStat);
 
     const char * diff_var = GetVarName(ctx->diffId, ctx->table);
 
+    char tangent_arg[MAX_SYS_MESSAGE] = "";
+    if (ctx->drawTangent) {
+        int printStat = snprintf(tangent_arg, sizeof(tangent_arg), "--tang=%lg", ctx->tangentPoint);
+        if (printStat < 0 || printStat >= sizeof(tangent_arg)) return ERR_SNPRINTF;
+    }
+
     char buffer[MAX_SYS_MESSAGE] = "";
     int printStat = snprintf(buffer, sizeof(buffer),
-                            "python \"src/%s\" \"%s\" \"%s\" --diffvar \"%s\" %s %s",
+                            "python \"src/%s\" \"%s\" \"%s\" \"%s\" --diffvar \"%s\" %s %s",
                              PYTHON_PLOT_SCRIPT,
                              picture_name,
-                             tmp_file_path,
+                             formula_path,
+                             derivative_path,
                              (diff_var != NULL) ? diff_var : "x",
                              (ctx->drawGraph)   ? "--graph" : "",
-                             (ctx->drawTangent) ? "--tang" : "");
-    if (printStat < 0 || (size_t)printStat >= sizeof(buffer)) return ERR_SNPRINTF;
+                             tangent_arg);
+    if (printStat < 0 || printStat >= sizeof(buffer)) return ERR_SNPRINTF;
     if (system(buffer) != 0) return ERR_SYSTEM;
 
     return ERR_OK;
 };
 
-static err_t WriteTempFormula(const char * tmp_file_path,
-                              const DiffContext * ctx) {
+static err_t WriteTempFormula(const char * file_path, const treeNode_t * root,
+                              const varTable_t * table) {
 
-    ASSERT(tmp_file_path);
-    ASSERT(ctx);
+    ASSERT(file_path);
+    ASSERT(root);
+    ASSERT(table);
 
-    FILE * formula_src = fopen(tmp_file_path, "w");
+    FILE * formula_src = fopen(file_path, "w");
     if (!formula_src) return ERR_DRAW;
 
-    WriteTexFormula(formula_src, ctx->sourceRoot, ctx->table);
+    WriteTexFormula(formula_src, root, table);
 
-    fclose(formula_src);
+    const bool write_failed = ferror(formula_src) != 0;
+    if (fclose(formula_src) != 0 || write_failed) return ERR_FILEWRITE;
 
     return ERR_OK;
 }

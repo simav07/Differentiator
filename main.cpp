@@ -19,7 +19,7 @@ static err_t MakeCacheFolder(const char * folder_name) {
 
 int main(const int argc, char * argv[]) {
 
-    CmdArguments args = {FILE_DATABASE, NULL, "x", false};
+    CmdArguments args = {FILE_DATABASE, DEFAULT_OUTPUT, "x", false, false, 0};
 
     err_t argvStat = ArgvParser(argc, argv, &args);
     if (argvStat != ERR_OK) {
@@ -90,10 +90,12 @@ int main(const int argc, char * argv[]) {
     // TODO: pictureName into DiffCtor and CreatePlotImage into WriteDifReport ^
     const char * pictureName = "test_picture.png";
     
-    err_t plotStat = CreatePlotImage(&ctx, pictureName);
-    
-    if (plotStat == ERR_OK)
-        plotStat = WriteTexPlot(ctx.reportStream, pictureName);    
+    err_t plotStat = ERR_OK;
+    if (diffStat == ERR_OK) {
+        plotStat = CreatePlotImage(&ctx, diffTree.ficPointer->left, pictureName);
+        if (plotStat == ERR_OK)
+            plotStat = WriteTexPlot(ctx.reportStream, pictureName);
+    }
         
     DiffContextDtor(&ctx);
     TreeDtor(&tree);
