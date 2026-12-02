@@ -20,7 +20,8 @@ static struct treeNode_t * MakeDifNode(enum NODE_TYPES type, treeElem_t value,
 static bool DependsOnVar(const treeNode_t * node, varId_t diffId);
 
 struct OptimizationContext {
-    const binTree * tree;
+    // const binTree * tree;
+    const treeNode_t * node;
     const DiffContext * ctx;
     size_t step;
     bool is_tree_changed;
@@ -34,13 +35,7 @@ static err_t EliminateOneConst(treeNode_t * node, treeNode_t * elim_child, treeN
 static err_t EliminateZeroConst(treeNode_t * node, treeNode_t * elim_child, treeNode_t * alive_child,
                                 OptimizationContext * report);
 
-static err_t EliminateZeroAdd(treeNode_t * node, treeNode_t * alive_child);
-static err_t EliminateZeroSub(treeNode_t * node, treeNode_t * alive_child);
-static err_t ReplaceWithZero(treeNode_t * node, treeNode_t * elim_child);
-static err_t EliminateZeroDeg(treeNode_t * node, treeNode_t * elim_child);
-static err_t EliminateOneMul (treeNode_t * node, treeNode_t * alive_child);
-static err_t EliminateOneDiv (treeNode_t * node);
-static err_t EliminateOneDeg (treeNode_t * node);
+static err_t ReplaceWithChild(treeNode_t * node, treeNode_t * child);
 
 static err_t Factorial(size_t n, constValue_t * result);
 
@@ -152,11 +147,13 @@ err_t GetTailorExpression(const DiffContext * ctx, size_t order, binTree * resul
         
         // Temporary linking for optimization
         // TODO: спросить славу
-        IS_ERR_OK(AttachLeft(tmp_tree.ficPointer, newDerivative));
-        IS_ERR_OK(OptimizeExpression(&tmp_tree, ctx));
-        newDerivative = tmp_tree.ficPointer->left;
-        IS_ERR_OK(UnlinkSubTree(newDerivative));
+        // IS_ERR_OK(AttachLeft(tmp_tree.ficPointer, newDerivative));
+        // IS_ERR_OK(OptimizeExpression(&tmp_tree, ctx));
+        // newDerivative = tmp_tree.ficPointer->left;
+        // IS_ERR_OK(UnlinkSubTree(newDerivative));
         // -------------------------------------------------
+
+        IS_ERR_OK(OptimizeExpression(newDerivative, ctx));
 
         tailor_ctx.derivative = newDerivative;
 
@@ -172,7 +169,7 @@ err_t GetTailorExpression(const DiffContext * ctx, size_t order, binTree * resul
         curr_expression = newDerivative;
     }
     
-    IS_ERR_OK(OptimizeExpression(result, ctx));
+    IS_ERR_OK(OptimizeExpression(result->ficPointer->left, ctx));
 
     TreeDtor(&tmp_tree);
     
@@ -223,21 +220,22 @@ err_t TailorContextDtor(TailorContext * tailor_ctx) {
 //  Optimization
 // ---------------------------------------------------------------
 
-err_t OptimizeExpression(binTree * tree, const DiffContext * ctx) {
+err_t OptimizeExpression(treeNode_t * node, const DiffContext * ctx) {
 
-    ASSERT(tree);
-    ASSERT(tree->ficPointer);
-    ASSERT(TreeVerify(tree));
+    // ASSERT(tree);
+    // ASSERT(tree->ficPointer);
+    ASSERT(node);
+    ASSERT(NodeVerify(node) == ERR_OK);
     ASSERT(ctx);
     FILE * report = ctx->reportStream;
 
     constValue_t result = 0;
-    OptimizationContext optimization = {tree, ctx, 0, false};
+    OptimizationContext optimization = {node, ctx, 0, false};
 
     do {
         optimization.is_tree_changed = false;
-        FoldConstant(tree->ficPointer->left, &result, &optimization);
-        ConstElimination(tree->ficPointer->left, &result, &optimization);
+        FoldConstant(node, &result, &optimization);
+        ConstElimination(node, &result, &optimization);
     } while (optimization.is_tree_changed);
 
     #ifdef FUN_REPORT
@@ -246,9 +244,9 @@ err_t OptimizeExpression(binTree * tree, const DiffContext * ctx) {
 
     WRITE_TEX_MESSAGE(report, "Готово! Число упрощений: %zu.", optimization.step);
 
-    IS_ERR_OK(TreeVerify(tree));
+    IS_ERR_OK(NodeVerify(node));
     HTML_MESSAGE(ctx->logStream, "Expression after optimization:");
-    DIF_LOGGING(ctx->logStream, tree->ficPointer->left, ctx->table);
+    DIF_LOGGING(ctx->logStream, node, ctx->table);
 
     return ERR_OK;
 }
@@ -263,7 +261,7 @@ static void WriteOptimizationStep(OptimizationContext * report, const char * mes
     ITEM(stream);
     fprintf(stream, "%s\n", message);
     BEGIN_EQUATION(stream);
-    WriteTexFormula(stream, report->tree->ficPointer->left, report->ctx->table);
+    WriteTexFormula(stream, report->node, report->ctx->table);
     END_EQUATION(stream);
     #else
     (void)0;
@@ -281,7 +279,6 @@ static err_t FoldConstant(treeNode_t * node, constValue_t * result, Optimization
 
     treeNode_t * left   = node->left;
     treeNode_t * right  = node->right;
-    treeNode_t * parent = node->parent;
 
     if (node->type == NODE_CONST) {
         *result = node->value.constVal;
@@ -309,16 +306,13 @@ static err_t FoldConstant(treeNode_t * node, constValue_t * result, Optimization
 
         IS_ERR_OK(oper->operation(leftResult, rightResult, result));
         
-        treeNode_t * newNode = CreateNode(NODE_CONST, MakeConstValue(*result));
-        if (!newNode) return ERR_FOLD;
-
-        const bool was_left = parent->left == node;
-        IS_ERR_OK(UnlinkSubTree(node));
-        IS_ERR_OK(DeleteSubTree(node));
-
-        err_t attachStat = was_left ? AttachLeft(parent, newNode) :
-                                      AttachRight(parent, newNode);
-        IS_ERR_OK(attachStat);
+        IS_ERR_OK(UnlinkSubTree(left));
+        IS_ERR_OK(DeleteSubTree(left));
+        if (right) {
+            IS_ERR_OK(UnlinkSubTree(right));
+            IS_ERR_OK(DeleteSubTree(right));
+        }
+        IS_ERR_OK(SetNodeValue(node, NODE_CONST, MakeConstValue(*result)));
         WriteOptimizationStep(report, "Свёртка констант.");
         return ERR_OK;
     }
@@ -380,7 +374,6 @@ static err_t EliminateOneConst(treeNode_t * node, treeNode_t * elim_child, treeN
     ASSERT(elim_child);
     ASSERT(alive_child);
     ASSERT(node);
-    ASSERT(node->parent);
     ASSERT(report);
     ASSERT((elim_child->type == NODE_CONST && elim_child->value.constVal == 1));
     if (elim_child != node->left && elim_child != node->right) return ERR_FOLD;
@@ -389,22 +382,23 @@ static err_t EliminateOneConst(treeNode_t * node, treeNode_t * elim_child, treeN
     const Operation * oper = GetOperationInfo(node->value.opVal);
     if (!oper) return ERR_FOLD;
 
-    err_t elimStat = ERR_FOLD;
+    treeNode_t * replacement = alive_child;
     switch (node->value.opVal) {
         case (OP_MUL):
-            elimStat = EliminateOneMul(node, alive_child);
             break;
         case (OP_DIV):
-            elimStat = EliminateOneDiv(node);
+            if (node->right->type != NODE_CONST || node->right->value.constVal != 1)
+                return ERR_FOLD;
+            replacement = node->left;
             break;
         case (OP_DEG):
-            elimStat = EliminateOneDeg(node);
+            replacement = node->left;
             break;
         default:
             return ERR_FOLD;
     }
 
-    if (elimStat == ERR_FOLD) return ERR_FOLD;
+    err_t elimStat = ReplaceWithChild(node, replacement);
     IS_ERR_OK(elimStat);
     WriteOptimizationStep(report, "Упрощение с единицей.");
     return ERR_OK;
@@ -416,7 +410,6 @@ static err_t EliminateZeroConst(treeNode_t * node, treeNode_t * elim_child, tree
     ASSERT(elim_child);
     ASSERT(alive_child);
     ASSERT(node);
-    ASSERT(node->parent);
     ASSERT(report);
     ASSERT((elim_child->type == NODE_CONST && elim_child->value.constVal == 0));
     if (elim_child != node->left && elim_child != node->right) return ERR_FOLD;
@@ -425,173 +418,52 @@ static err_t EliminateZeroConst(treeNode_t * node, treeNode_t * elim_child, tree
     const Operation * oper = GetOperationInfo(node->value.opVal);
     if (!oper) return ERR_FOLD;
 
-    err_t elimStat = ERR_FOLD;
+    treeNode_t * replacement = alive_child;
     switch (node->value.opVal) {
         case (OP_ADD):
-            elimStat = EliminateZeroAdd(node, alive_child);
             break;
         case (OP_SUB):
-            elimStat = EliminateZeroSub(node, alive_child);
+            if (alive_child != node->left) return ERR_FOLD;
             break;
         case (OP_MUL):
-            elimStat = ReplaceWithZero(node, elim_child);
+            replacement = elim_child;
             break;
         case (OP_DIV):
             if (elim_child != node->left || alive_child->type != NODE_CONST ||
                 alive_child->value.constVal == 0 || !isfinite(alive_child->value.constVal))
                 return ERR_FOLD;
-            elimStat = ReplaceWithZero(node, elim_child);
+            replacement = elim_child;
             break;
         case (OP_DEG):
-            elimStat = EliminateZeroDeg(node, elim_child);
+            if (elim_child != node->right) return ERR_FOLD;
+            elim_child->value.constVal = 1;
+            replacement = elim_child;
             break;
         default:
             return ERR_FOLD;
     }
 
-    if (elimStat == ERR_FOLD) return ERR_FOLD;
+    err_t elimStat = ReplaceWithChild(node, replacement);
     IS_ERR_OK(elimStat);
     WriteOptimizationStep(report, "Упрощение с нулём.");
     return ERR_OK;
 }
 
-static err_t EliminateZeroAdd(treeNode_t * node, treeNode_t * alive_child) {
+static err_t ReplaceWithChild(treeNode_t * node, treeNode_t * child) {
 
-    ASSERT(node);
-    ASSERT(alive_child);
-    ASSERT(node->parent);
+    IS_ERR_OK(UnlinkSubTree(child));
+    treeNode_t * discarded = node->left ? node->left : node->right;
+    IS_ERR_OK(UnlinkSubTree(discarded));
+    IS_ERR_OK(DeleteSubTree(discarded));
 
-    treeNode_t * parent = node->parent;
-    const bool was_left = parent->left == node;
+    node->type  = child->type;
+    node->value = child->value;
+    node->left  = child->left;
+    node->right = child->right;
 
-    IS_ERR_OK(UnlinkSubTree(node));
-    IS_ERR_OK(UnlinkSubTree(alive_child));
-    err_t attachStat = was_left ? AttachLeft(parent, alive_child) : AttachRight(parent, alive_child);
-    IS_ERR_OK(attachStat);
-    IS_ERR_OK(DeleteSubTree(node));
-
-    return ERR_OK;
-}
-
-static err_t EliminateZeroSub(treeNode_t * node, treeNode_t * alive_child) {
-
-    ASSERT(node);
-    ASSERT(alive_child);
-    ASSERT(node->parent);
-
-    if (alive_child != node->left) return ERR_FOLD;
-
-    treeNode_t * parent = node->parent;
-    const bool was_left = parent->left == node;
-
-    IS_ERR_OK(UnlinkSubTree(node));
-    IS_ERR_OK(UnlinkSubTree(alive_child));
-    err_t attachStat = was_left ? AttachLeft(parent, alive_child) :
-                                  AttachRight(parent, alive_child);
-    IS_ERR_OK(attachStat);
-    IS_ERR_OK(DeleteSubTree(node));
-
-    return ERR_OK;
-}
-
-static err_t ReplaceWithZero(treeNode_t * node, treeNode_t * elim_child) {
-
-    ASSERT(node);
-    ASSERT(elim_child);
-    ASSERT(node->parent);
-
-    treeNode_t * parent = node->parent;
-    const bool was_left = parent->left == node;
-
-    IS_ERR_OK(UnlinkSubTree(node));
-    IS_ERR_OK(UnlinkSubTree(elim_child));
-    err_t attachStat = was_left ? AttachLeft(parent, elim_child) :
-                                  AttachRight(parent, elim_child);
-    IS_ERR_OK(attachStat);
-    IS_ERR_OK(DeleteSubTree(node));
-
-    return ERR_OK;
-}
-
-static err_t EliminateZeroDeg(treeNode_t * node, treeNode_t * elim_child) {
-
-    ASSERT(node);
-    ASSERT(elim_child);
-    ASSERT(node->parent);
-
-    if (elim_child != node->right) return ERR_FOLD;
-
-    treeNode_t * parent = node->parent;
-    const bool was_left = parent->left == node;
-
-    elim_child->value.constVal = 1;
-    IS_ERR_OK(UnlinkSubTree(node));
-    IS_ERR_OK(UnlinkSubTree(elim_child));
-    err_t attachStat = was_left ? AttachLeft(parent, elim_child) :
-                                  AttachRight(parent, elim_child);
-    IS_ERR_OK(attachStat);
-    IS_ERR_OK(DeleteSubTree(node));
-
-    return ERR_OK;
-}
-
-static err_t EliminateOneMul(treeNode_t * node, treeNode_t * alive_child) {
-
-    ASSERT(node);
-    ASSERT(alive_child);
-    ASSERT(node->parent);
-
-    treeNode_t * parent = node->parent;
-    const bool was_left = parent->left == node;
-
-    IS_ERR_OK(UnlinkSubTree(node));
-    IS_ERR_OK(UnlinkSubTree(alive_child));
-    err_t attachStat = was_left ? AttachLeft(parent, alive_child) :
-                                  AttachRight(parent, alive_child);
-    IS_ERR_OK(attachStat);
-    IS_ERR_OK(DeleteSubTree(node));
-
-    return ERR_OK;
-}
-
-static err_t EliminateOneDiv(treeNode_t * node) {
-
-    ASSERT(node);
-    ASSERT(node->parent);
-    ASSERT(node->left);
-    ASSERT(node->right);
-
-    if (node->right->type != NODE_CONST || node->right->value.constVal != 1) return ERR_FOLD;
-
-    treeNode_t * parent = node->parent;
-    treeNode_t * alive_child = node->left;
-    const bool was_left = parent->left == node;
-
-    IS_ERR_OK(UnlinkSubTree(node));
-    IS_ERR_OK(UnlinkSubTree(alive_child));
-    err_t attachStat = was_left ? AttachLeft(parent, alive_child) : AttachRight(parent, alive_child);
-    IS_ERR_OK(attachStat);
-    IS_ERR_OK(DeleteSubTree(node));
-
-    return ERR_OK;
-}
-
-static err_t EliminateOneDeg(treeNode_t * node) {
-
-    ASSERT(node);
-    ASSERT(node->parent);
-    ASSERT(node->left);
-
-    treeNode_t * parent = node->parent;
-    treeNode_t * left   = node->left;
-    const bool was_left = parent->left == node;
-
-    IS_ERR_OK(UnlinkSubTree(node));
-    IS_ERR_OK(UnlinkSubTree(left));
-    err_t attachStat = was_left ? AttachLeft(parent, left) :
-                                  AttachRight(parent, left);
-    IS_ERR_OK(attachStat);
-    IS_ERR_OK(DeleteSubTree(node));
+    if (node->left)  node->left->parent  = node;
+    if (node->right) node->right->parent = node;
+    free(child);
 
     return ERR_OK;
 }

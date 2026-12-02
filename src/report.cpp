@@ -59,7 +59,7 @@ err_t WriteDifReport(DiffContext * ctx, binTree * result) {
 
     WriteTexSubsection(report, "А теперь простенькое предложение: упростим это выражение.");
 
-    IS_ERR_OK(OptimizeExpression(result, ctx));
+    IS_ERR_OK(OptimizeExpression(result->ficPointer->left, ctx));
 
     WriteTexSubsection(report, "Действительно очевидно, что получается выражение:");
 
