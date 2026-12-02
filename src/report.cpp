@@ -66,17 +66,20 @@ err_t WriteDifReport(DiffContext * ctx, binTree * result) {
     END_BOXED_EQUATION(report);
     END_EQUATION(report);
 
-    WriteTexTitle(report, "Господин Тейлор");
-    WRITE_TEX_MESSAGE(report, "Разложим исходное выражение по формуле Тейлора в окрестности точки $x = 0$");
+    WriteTexTitle(report, "Тейлор, мы все разложили");
+    WRITE_TEX_MESSAGE(report, "Разложим исходное выражение по формуле Тейлора "
+                              "в окрестности точки $x = 0$");
 
     // FIXME: hardcode
     binTree tailor_tree = {};
     TreeCtor(&tailor_tree);
     IS_ERR_OK(GetTailorExpression(ctx, 5, &tailor_tree));
 
+    BEGIN_EQUATION(report);
     BEGIN_BOXED_EQUATION(report);
     WriteTexFormula(report, tailor_tree.ficPointer->left, ctx->table);
     END_BOXED_EQUATION(report);
+    END_EQUATION(report);
 
     return ERR_OK;
 }

@@ -7,8 +7,9 @@
 
 struct DiffContext;
 
-#define BEGIN_EQUATION(stream) fprintf(stream, "\\begin{equation*}\n\\adjustbox" \
-                                                  "{max width=\\linewidth}{$\\displaystyle ")
+#define BEGIN_EQUATION(stream) fprintf(stream, "\\begin{equation*}\n" \
+                                               "\\adjustbox" \
+                                               "{max width=\\linewidth}{$\\displaystyle ")
 #define END_EQUATION(stream)   fprintf(stream, "$}\n\\end{equation*}\n")
 
 #define BEGIN_BOXED_EQUATION(stream) fprintf(stream, "\\boxed{ ")

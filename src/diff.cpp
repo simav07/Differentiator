@@ -90,10 +90,6 @@ err_t DiffContextDtor(DiffContext * ctx) {
     ctx->reportStream = NULL;
     IS_ERR_OK(closeStat);
 
-    if (ctx->drawGraph) {
-        // fclose(ctx->file_formula);
-    }
-
     return logStat;
 }
 
@@ -153,24 +149,26 @@ err_t GetTailorExpression(const DiffContext * ctx, size_t order, binTree * resul
         tailor_ctx.count = i + 1;
         treeNode_t * newDerivative = TakeDerivative(curr_expression, ctx);
         if (!newDerivative) return ERR_TAILOR;
-        tailor_ctx.derivative = newDerivative;
         
+        // Temporary linking for optimization
+        // TODO: спросить славу
+        IS_ERR_OK(AttachLeft(tmp_tree.ficPointer, newDerivative));
+        IS_ERR_OK(OptimizeExpression(&tmp_tree, ctx));
+        newDerivative = tmp_tree.ficPointer->left;
+        IS_ERR_OK(UnlinkSubTree(newDerivative));
+        // -------------------------------------------------
+
+        tailor_ctx.derivative = newDerivative;
+
         treeNode_t * member = CreateTailorMember(&tailor_ctx, ctx);
         if (!member) {
             TailorContextDtor(&tailor_ctx);
-            // DeleteSubTree(curr_expression);
+            DeleteSubTree(curr_expression);
             return ERR_TAILOR_MEMBER;
         }
-        // Temporary linking for optimization
-        // IS_ERR_OK(AttachLeft(tmp_tree.ficPointer, member));
-        // IS_ERR_OK(OptimizeExpression(&tmp_tree, ctx));
-        // IS_ERR_OK(UnlinkSubTree(member));
-        // -------------------------------------------------
 
         IS_ERR_OK(AttachTailorMember(curr_parent, member));
-        
-        // IS_ERR_OK(OptimizeExpression(result, ctx));
-        
+
         curr_expression = newDerivative;
     }
     
