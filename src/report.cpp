@@ -14,13 +14,14 @@
 
 static const char * const MAIN_TITLE = "Дифференцировать нельзя помиловать";
 
-static const char * const MAIN_SUBSECTION = "Трактат о расчленении математических выражений "
+static const char * const MAIN_SUBSECTION = "Трактат о расчленении математических выражений \\\\"
                                             "и их последующем разложении в ряд Тейлора";
 
 static const char * const REPORT_SOURCE_PLACE = "Долгопрудный, 2026";
 
-static const char * const MIPT_LOGO_PATH = "logo/mipt_logo.png";
-static const char * const FRKT_LOGO_PATH = "logo/frkt_logo.png";
+static const char * const MIPT_LOGO_PATH  = "logo/mipt_logo.png";
+static const char * const FRKT_LOGO_PATH  = "logo/frkt_logo.png";
+static const char * const WORD_CLOUD_PATH = "pictures/phrases.png";
 
 static bool IsPriority(const treeNode_t * node);
 static bool MaySkipReport(const treeNode_t * node);
@@ -46,6 +47,8 @@ err_t WriteDifReport(DiffContext * ctx, binTree * result) {
     WriteTitlePage(report);
     WriteContentLabel(report);
 
+    // TODO: Introduction
+
     WriteTexTitle(report, "Вычислим легкую производную.");
 
     BEGIN_EQUATION((report));
@@ -58,7 +61,7 @@ err_t WriteDifReport(DiffContext * ctx, binTree * result) {
 
     IS_ERR_OK(OptimizeExpression(result, ctx));
 
-    WriteTexTitle(report, "Выражение после упрощения:");
+    WriteTexSubsection(report, "Действительно очевидно, что получается выражение:");
 
     BEGIN_EQUATION(report);
     BEGIN_BOXED_EQUATION(report);
@@ -205,21 +208,24 @@ static void WriteTitlePage(FILE * texStream) {
                        "\\noindent\n");
     
     fprintf(texStream,
-                "\\includegraphics[width=0.2\\linewidth]{%s}\n",
+                "\\includegraphics[width=0.3\\linewidth]{%s}\n",
                  MIPT_LOGO_PATH);
     
     fprintf(texStream, "\\hfill\n");
 
     fprintf(texStream,
-                "\\includegraphics[width=0.2\\linewidth]{%s}\n",
+                "\\includegraphics[width=0.3\\linewidth]{%s}\n",
                  FRKT_LOGO_PATH);
 
     fprintf(texStream,
-                      "\\vspace{5cm}\n"
-                      "\\section*{%s}\n"        // title
-                      "\\vspace{0.5cm}\n"
-                      "\\textit*{%s}\n",        // subtitle
+                      "\n\\vspace{3cm}\n"
+                      "{\\Huge\\bfseries %s\\par}\n"
+                      "\\vspace{1.5cm}\n"
+                      "\\textit{%s}\n" // subtitle
+                      "\n\\vspace{1.5cm}",
                       MAIN_TITLE, MAIN_SUBSECTION);
+
+    InsertTexImage(texStream, WORD_CLOUD_PATH);
 
     fprintf(texStream, "\\vfill\n"
                        "%s\n", REPORT_SOURCE_PLACE);
@@ -232,8 +238,8 @@ static void WriteContentLabel(FILE * texStream) {
 
     ASSERT(texStream);
 
-    fprintf(texStream, "\\tableofcontents\n"
-                       "\\newpage\n");
+    fprintf(texStream, "\\tableofcontents\n");
+    fprintf(texStream, "\\newpage\n");
 }
 
 static void PrintTexLeaf(FILE * texStream, const treeNode_t * node, const varTable_t * table) {

@@ -61,7 +61,6 @@ err_t LoadTree(const char * filename, binTree * tree, varTable_t * table) {
     IS_ERR_OK(fillStat);
 
     const char * cursor = buffer;
-    const size_t originalSize = table->size;
 
     treeNode_t * newRoot = NULL;
     err_t makeStat = MakeTree(&cursor, tree->ficPointer, &newRoot, table);
@@ -73,7 +72,7 @@ err_t LoadTree(const char * filename, binTree * tree, varTable_t * table) {
         }
 
         free(buffer);
-        return makeStat != ERR_OK ? makeStat : ERR_RESTORE;
+        return ERR_RESTORE;
     }
 
     tree->ficPointer->left = newRoot;
