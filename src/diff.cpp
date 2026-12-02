@@ -97,49 +97,6 @@ err_t DiffContextDtor(DiffContext * ctx) {
     return logStat;
 }
 
-err_t WriteDifReport(DiffContext * ctx, binTree * result) {
-
-    ASSERT(ctx);
-    ASSERT(result);
-    ASSERT(result->ficPointer);
-
-    FILE * report = ctx->reportStream;
-
-    WriteTexTitle(report, "Вычислим легкую производную.");
-
-    BEGIN_EQUATION((report));
-    WriteTexFormula(report, ctx->sourceRoot, ctx->table);
-    END_EQUATION(report);
-
-    IS_ERR_OK(Differentiate(ctx, result));
-
-    WriteTexTitle(report, "А теперь простенькое предложение: упростим это выражение.");
-
-    IS_ERR_OK(OptimizeExpression(result, ctx));
-
-    WriteTexTitle(report, "Выражение после упрощения:");
-
-    BEGIN_EQUATION(report);
-    BEGIN_BOXED_EQUATION(report);
-    WriteTexFormula(report, result->ficPointer->left, ctx->table);
-    END_BOXED_EQUATION(report);
-    END_EQUATION(report);
-
-    WriteTexTitle(report, "Господин Тейлор");
-    WRITE_TEX_MESSAGE(report, "Разложим исходное выражение по формуле Тейлора в окрестности точки $x = 0$");
-
-    // FIXME: hardcode
-    binTree tailor_tree = {};
-    TreeCtor(&tailor_tree);
-    IS_ERR_OK(GetTailorExpression(ctx, 5, &tailor_tree));
-
-    BEGIN_BOXED_EQUATION(report);
-    WriteTexFormula(report, tailor_tree.ficPointer->left, ctx->table);
-    END_BOXED_EQUATION(report);
-
-    return ERR_OK;
-}
-
 err_t Differentiate(const DiffContext * ctx, binTree * result) {
 
     ASSERT(ctx);
@@ -180,14 +137,14 @@ err_t GetTailorExpression(const DiffContext * ctx, size_t order, binTree * resul
 
     const treeElem_t add_oper = MakeOperValue(OP_ADD);
     IS_ERR_OK(AttachLeft(curr_parent, CreateNode(NODE_OP, add_oper)));
-    constValue_t start_value = 0;
-    IS_ERR_OK(ComputeNode(&table, ctx->sourceRoot, &start_value));
-    treeNode_t * const_node = CreateNode(NODE_CONST, MakeConstValue(start_value));
+    constValue_t first_value = 0;
+    IS_ERR_OK(ComputeNode(&table, ctx->sourceRoot, &first_value));
+    treeNode_t * const_node = CreateNode(NODE_CONST, MakeConstValue(first_value));
     if (!const_node) return ERR_TAILOR;
     IS_ERR_OK(AttachLeft(curr_parent->left, const_node));
 
-    // binTree tmp_tree = {};
-    // TreeCtor(&tmp_tree);
+    binTree tmp_tree = {};
+    TreeCtor(&tmp_tree);
 
     curr_parent = curr_parent->left;
 
@@ -204,13 +161,22 @@ err_t GetTailorExpression(const DiffContext * ctx, size_t order, binTree * resul
             // DeleteSubTree(curr_expression);
             return ERR_TAILOR_MEMBER;
         }
+        // Temporary linking for optimization
+        // IS_ERR_OK(AttachLeft(tmp_tree.ficPointer, member));
+        // IS_ERR_OK(OptimizeExpression(&tmp_tree, ctx));
+        // IS_ERR_OK(UnlinkSubTree(member));
+        // -------------------------------------------------
+
         IS_ERR_OK(AttachTailorMember(curr_parent, member));
         
         // IS_ERR_OK(OptimizeExpression(result, ctx));
+        
         curr_expression = newDerivative;
     }
     
     IS_ERR_OK(OptimizeExpression(result, ctx));
+
+    TreeDtor(&tmp_tree);
     
     return ERR_OK;
 }

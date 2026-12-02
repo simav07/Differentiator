@@ -8,6 +8,20 @@
 #include <errno.h>
 #include <string.h>
 
+// TODO: титульный слайд
+// TODO: оглавление документа
+// TODO: Источники в конце
+
+static const char * const MAIN_TITLE = "Дифференцировать нельзя помиловать";
+
+static const char * const MAIN_SUBSECTION = "Трактат о расчленении математических выражений "
+                                            "и их последующем разложении в ряд Тейлора";
+
+static const char * const REPORT_SOURCE_PLACE = "Долгопрудный, 2026";
+
+static const char * const MIPT_LOGO_PATH = "logo/mipt_logo.png";
+static const char * const FRKT_LOGO_PATH = "logo/frkt_logo.png";
+
 static bool IsPriority(const treeNode_t * node);
 static bool MaySkipReport(const treeNode_t * node);
 static void PrintDescription(FILE * reportStream, const treeNode_t * node);
@@ -17,6 +31,55 @@ static err_t GetFilePath(const char * folder, const char * name,
                          char * path, size_t length);
 
 static const size_t MAX_PATH = 512;
+
+static void WriteTitlePage(FILE * texStream);
+static void WriteContentLabel(FILE * texStream);
+
+err_t WriteDifReport(DiffContext * ctx, binTree * result) {
+
+    ASSERT(ctx);
+    ASSERT(result);
+    ASSERT(result->ficPointer);
+
+    FILE * report = ctx->reportStream;
+
+    WriteTitlePage(report);
+    WriteContentLabel(report);
+
+    WriteTexTitle(report, "Вычислим легкую производную.");
+
+    BEGIN_EQUATION((report));
+    WriteTexFormula(report, ctx->sourceRoot, ctx->table);
+    END_EQUATION(report);
+
+    IS_ERR_OK(Differentiate(ctx, result));
+
+    WriteTexSubsection(report, "А теперь простенькое предложение: упростим это выражение.");
+
+    IS_ERR_OK(OptimizeExpression(result, ctx));
+
+    WriteTexTitle(report, "Выражение после упрощения:");
+
+    BEGIN_EQUATION(report);
+    BEGIN_BOXED_EQUATION(report);
+    WriteTexFormula(report, result->ficPointer->left, ctx->table);
+    END_BOXED_EQUATION(report);
+    END_EQUATION(report);
+
+    WriteTexTitle(report, "Господин Тейлор");
+    WRITE_TEX_MESSAGE(report, "Разложим исходное выражение по формуле Тейлора в окрестности точки $x = 0$");
+
+    // FIXME: hardcode
+    binTree tailor_tree = {};
+    TreeCtor(&tailor_tree);
+    IS_ERR_OK(GetTailorExpression(ctx, 5, &tailor_tree));
+
+    BEGIN_BOXED_EQUATION(report);
+    WriteTexFormula(report, tailor_tree.ficPointer->left, ctx->table);
+    END_BOXED_EQUATION(report);
+
+    return ERR_OK;
+}
 
 // ------------------------------------------------------------
 //   Printing rules
@@ -130,6 +193,46 @@ err_t ReportOpen(FILE ** reportStream,
     return ERR_OK;
 }
 
+static void WriteTitlePage(FILE * texStream) {
+
+    ASSERT(texStream);
+
+    fprintf(texStream, "\\begin{titlepage}\n"
+                       "\\centering\n"
+                       "\\noindent\n");
+    
+    fprintf(texStream,
+                "\\includegraphics[width=0.2\\linewidth]{%s}\n",
+                 MIPT_LOGO_PATH);
+    
+    fprintf(texStream, "\\hfill\n");
+
+    fprintf(texStream,
+                "\\includegraphics[width=0.2\\linewidth]{%s}\n",
+                 FRKT_LOGO_PATH);
+
+    fprintf(texStream,
+                      "\\vspace{5cm}\n"
+                      "\\section*{%s}\n"        // title
+                      "\\vspace{0.5cm}\n"
+                      "\\textit*{%s}\n",        // subtitle
+                      MAIN_TITLE, MAIN_SUBSECTION);
+
+    fprintf(texStream, "\\vfill\n"
+                       "%s\n", REPORT_SOURCE_PLACE);
+
+    fprintf(texStream, "\\end{titlepage}\n"
+                       "\\newpage");
+}
+
+static void WriteContentLabel(FILE * texStream) {
+
+    ASSERT(texStream);
+
+    fprintf(texStream, "\\tableofcontents\n"
+                       "\\newpage\n");
+}
+
 static void PrintTexLeaf(FILE * texStream, const treeNode_t * node, const varTable_t * table) {
 
     ASSERT(texStream);
@@ -139,11 +242,6 @@ static void PrintTexLeaf(FILE * texStream, const treeNode_t * node, const varTab
         const char * name = GetVarName(node->value.varVal, table);
         if (!name) name = "INVALID_VAR";
         fprintf(texStream, "%s", name);
-        /*
-        for (const char * symbol = name; *symbol; symbol++) {
-            if (*symbol == '_') fputc('\\', texStream);
-            fputc(*symbol, texStream);
-        } */
         return;
     }
 
@@ -283,7 +381,15 @@ void WriteTexTitle(FILE * texStream, const char * message) {
     ASSERT(texStream);
     ASSERT(message);
 
-    fprintf(texStream, "\\section*{%s}\n", message);
+    fprintf(texStream, "\\section{%s}\n", message);
+}
+
+void WriteTexSubsection(FILE * texStream, const char * message) {
+
+    ASSERT(texStream);
+    ASSERT(message);
+
+    fprintf(texStream, "\\subsection*{%s}\n", message);
 }
 
 void WriteTexMessage(FILE * texStream, const char * message) {

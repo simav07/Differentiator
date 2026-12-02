@@ -29,6 +29,8 @@ struct Report {
 const char * const TEX_REPORT_FOLDER = "tex_report";
 const char * const PDF_REPORT_FOLDER = "pdf_report";
 
+err_t WriteDifReport(DiffContext * ctx, binTree * result);
+
 void BeginReportStep(FILE * reportStream, const treeNode_t * source, const VarTable * table);
 void EndReportStep(FILE * reportStream, const treeNode_t * source, const treeNode_t * derivative, const VarTable * table);
 
@@ -42,6 +44,8 @@ void PrintLn (FILE * texStream, const treeNode_t * node, const VarTable * table)
 void PrintFunc(FILE * texStream, const treeNode_t * node, const VarTable * table);
 
 void WriteTexTitle(FILE * texStream, const char * message);
+void WriteTexSubsection(FILE * texStream, const char * message);
+
 void ReportStep(const DiffContext * ctx, const treeNode_t * source,
                 const treeNode_t * derivative);
 

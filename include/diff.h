@@ -73,7 +73,7 @@ err_t AttachTailorMember(treeNode_t * parent, treeNode_t * member);
 treeNode_t * CreateTailorMember(TailorContext * tailor_ctx,
                                 const DiffContext * ctx);
 
-err_t WriteDifReport(DiffContext * ctx, binTree * result);
+// err_t WriteDifReport(DiffContext * ctx, binTree * result);
 
 err_t Differentiate(const DiffContext * ctx, binTree * result);
 
