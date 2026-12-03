@@ -21,6 +21,8 @@ OUTPUT_DIR = os.path.abspath(os.path.join(SCRIPT_DIR, "..", FOLDER))
 
 X_RANGE = (-15, 15)
 
+LATEX_E = r"\mathrm{e}"
+
 LATEX_FUNCTIONS = {
     "sin": r"\sin",
     "cos": r"\cos",
@@ -29,6 +31,7 @@ LATEX_FUNCTIONS = {
     "arcsin": r"\arcsin",
     "arccos": r"\arccos",
     "arctg": r"\arctan",
+    "exp": r"\exp",
 }
 
 # ------------------------------------------------
@@ -44,6 +47,7 @@ def ParseArguments(argv=None):
     return parser.parse_args(argv)
 
 def ParseTexFormula(tex_str):
+    tex_str = tex_str.replace(LATEX_E, r"(\exp(1))")
     for name, command in LATEX_FUNCTIONS.items():
         tex_str = tex_str.replace(r"\operatorname{" + name + "}", command)
     return parse_latex(tex_str)
@@ -54,9 +58,7 @@ def CreateGraph(tex_str, derivative_tex, var_name, x_range, out_dir, filename, t
     try:
         var_symbol = sp.Symbol(var_name)
         expr = ParseTexFormula(tex_str)
-        derivative_expr = ParseTexFormula(derivative_tex)
         f = sp.lambdify(var_symbol, expr, modules=['numpy'])
-        derivative = sp.lambdify(var_symbol, derivative_expr, modules=['numpy'])
 
         x_vals = np.linspace(x_range[0], x_range[1], 1000)
         y_vals = f(x_vals)
@@ -70,11 +72,14 @@ def CreateGraph(tex_str, derivative_tex, var_name, x_range, out_dir, filename, t
         ax.plot(x_vals, y_vals, label=f"$f({var_name}) = {tex_str}$", color='#1f77b4', linewidth=2)
         
         if tangent_point is not None:
+            derivative_expr = ParseTexFormula(derivative_tex)
+            derivative = sp.lambdify(var_symbol, derivative_expr, modules=['numpy'])
             t_vals = f(tangent_point) + derivative(tangent_point) * (x_vals - tangent_point) # broadcasting
-            ax.plot(x_vals, t_vals, label=f"$t({var_name}) = {derivative_tex}$", color="red", linewidth=2)
+            ax.plot(x_vals, t_vals, label=f"Касательная при ${var_name} = {tangent_point:g}$", color="red", linewidth=2)
 
         ax.axhline(0, color='black', linewidth=1)
         ax.axvline(0, color='black', linewidth=1)
+        ax.set_xlim(x_range)
         ax.grid(True, linestyle='--', alpha=0.6)
 
         ax.set_title(f"График: ${tex_str}$", fontsize=14)

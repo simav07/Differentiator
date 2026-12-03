@@ -45,6 +45,7 @@ void PrintInfix(FILE * texStream, const treeNode_t * node, const VarTable * tabl
 void PrintDiv(FILE * texStream, const treeNode_t * node, const VarTable * table);
 void PrintDeg(FILE * texStream, const treeNode_t * node, const VarTable * table);
 void PrintLn (FILE * texStream, const treeNode_t * node, const VarTable * table);
+void PrintExp(FILE * texStream, const treeNode_t * node, const VarTable * table);
 void PrintFunc(FILE * texStream, const treeNode_t * node, const VarTable * table);
 
 void WriteTexTitle(FILE * texStream, const char * message);

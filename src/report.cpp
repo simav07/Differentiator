@@ -48,15 +48,13 @@ err_t WriteDifReport(DiffContext * ctx, binTree * result) {
 
     // TODO: Introduction
 
-    WriteTexTitle(report, "Вычислим легкую производную.");
+    WriteTexTitle(report, "Найдем простенькую производную.");
 
     BEGIN_EQUATION((report));
     WriteTexFormula(report, ctx->sourceRoot, ctx->table);
     END_EQUATION(report);
 
     IS_ERR_OK(Differentiate(ctx, result));
-
-    WriteTexSubsection(report, "А теперь простенькое предложение: упростим это выражение.");
 
     IS_ERR_OK(OptimizeExpression(result->ficPointer->left, ctx));
 
@@ -93,12 +91,24 @@ err_t WriteTailorExpression(FILE * report, const DiffContext * ctx) {
     BEGIN_EQUATION(report);
     fprintf(report, TAILOR_FORMULA_TEX);
     END_EQUATION(report);
-    WriteTexMessage(report, "После нехитрых преобразований получим:");
+
+    WriteTexMessage(report, "Займемся разложением исходного выражения:");
+    
+    BEGIN_EQUATION(report);
+    WriteTexFormula(report, ctx->sourceRoot, ctx->table);
+    END_EQUATION(report);
+
+    #ifdef FUN_REPORT
+    WriteTexMessage(report, "Для не столь внимательного читателя все же приведу"
+                            "ход вычислений.");
+    #endif // FUN_REPORT
 
     const size_t order = 5;
     binTree tailor_tree = {};
     TreeCtor(&tailor_tree);
     IS_ERR_OK(GetTailorExpression(ctx, order, &tailor_tree));
+
+    WriteTexSubsection(report, "Полученное разложение: ");
 
     BEGIN_EQUATION(report);
     BEGIN_BOXED_EQUATION(report);
@@ -153,6 +163,16 @@ void PrintLn(FILE * texStream, const treeNode_t * node, const varTable_t * table
     fprintf(texStream, "\\ln(");
     WriteTexFormula(texStream, node->left, table);
     fprintf(texStream, ")");
+}
+
+void PrintExp(FILE * texStream, const treeNode_t * node, const varTable_t * table) {
+
+    ASSERT(texStream);
+    ASSERT(node);
+
+    fprintf(texStream, "\\mathrm{e}^{");
+    WriteTexFormula(texStream, node->left, table);
+    fprintf(texStream, "}");
 }
 
 void PrintFunc(FILE * texStream, const treeNode_t * node, const varTable_t * table) {
@@ -212,6 +232,13 @@ err_t ReportOpen(FILE ** reportStream,
                            "\\usepackage[russian]{babel}\n"
                            "\\usepackage{amsmath}\n"
                            "\\usepackage{adjustbox}\n"
+                           "\\usepackage{tocloft}\n"
+                           "\\renewcommand{\\cfttoctitlefont}{\\hfill\\Large\\bfseries}\n"
+                           "\\renewcommand{\\cftaftertoctitle}{\\hspace*{\\fill}}\n"
+                           "\\setlength{\\cftaftertoctitleskip}{16pt}\n"
+                           "\\setlength{\\cftbeforesecskip}{6pt}\n"
+                           "\\renewcommand{\\cftsecleader}{\\cftdotfill{\\cftdotsep}}\n"
+                           "\\setcounter{tocdepth}{1}\n"
                            "\\begin{document}\n") < 0) {
         fclose(newStream);
         return ERR_FILEWRITE;

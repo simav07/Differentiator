@@ -93,5 +93,6 @@ treeNode_t * DiffCtg   (const treeNode_t * node, const DiffContext * ctx);
 treeNode_t * DiffArcSin(const treeNode_t * node, const DiffContext * ctx);
 treeNode_t * DiffArcCos(const treeNode_t * node, const DiffContext * ctx);
 treeNode_t * DiffArcTg (const treeNode_t * node, const DiffContext * ctx);
+treeNode_t * DiffExp   (const treeNode_t * node, const DiffContext * ctx);
 
 #endif

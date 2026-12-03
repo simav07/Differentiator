@@ -15,6 +15,7 @@ static err_t CalcCtg   (constValue_t left, constValue_t right, constValue_t * re
 static err_t CalcArcSin(constValue_t left, constValue_t right, constValue_t * result);
 static err_t CalcArcCos(constValue_t left, constValue_t right, constValue_t * result);
 static err_t CalcArcTg (constValue_t left, constValue_t right, constValue_t * result);
+static err_t CalcExp   (constValue_t left, constValue_t right, constValue_t * result);
 
 /*static*/ const char * const OP_COMMENTS[OP_COUNT] = {
     "Давайте продифференцируем простенькое выражение логарифма. "
@@ -70,6 +71,10 @@ static err_t CalcArcTg (constValue_t left, constValue_t right, constValue_t * re
     "Возьмём производную арктангенса. "
     "Положительность знаменателя следует из наличия в нём положительного слагаемого "
     "при неотрицательности оставшегося. Подробности этого перехода опускаются. ",
+
+    "Возьмём производную экспоненты. "
+    "Экспонента воспроизводится с тем же аргументом. "
+    "Производная аргумента, как обычно, выносится отдельным множителем. ",
 };
 
 static const struct Operation OPERATIONS[OP_COUNT] = {
@@ -111,6 +116,9 @@ static const struct Operation OPERATIONS[OP_COUNT] = {
 
     {.symbol = "arctg",  .nArgs = 1, .priority = 2, .differentiate = DiffArcTg,
      .operation = CalcArcTg, .texRule = PrintFunc, .comment = OP_COMMENTS[OP_ARCTG]},
+
+    {.symbol = "exp",    .nArgs = 1, .priority = 2, .differentiate = DiffExp,
+     .operation = CalcExp, .texRule = PrintExp, .comment = OP_COMMENTS[OP_EXP]},
 };
 
 const struct Operation * GetOperationInfo(operValue_t operNum) {
@@ -243,5 +251,13 @@ static err_t CalcArcTg(constValue_t left, constValue_t right, constValue_t * res
 
     *result = atan(left);
 
+    return ERR_OK;
+}
+
+static err_t CalcExp(constValue_t left, constValue_t right, constValue_t * result) {
+
+    ASSERT(result);
+
+    *result = exp(left);
     return ERR_OK;
 }

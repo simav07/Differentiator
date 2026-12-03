@@ -47,6 +47,15 @@ int main(const int argc, char * argv[]) {
         return registerStat;
     }
 
+    varId_t eId = 0;
+    err_t eStat = RegisterVariable(&var_table, "e", &eId);
+    if (eStat == ERR_OK) eStat = SetVarValue(eId, &var_table, 2.72);
+    if (eStat != ERR_OK) {
+        TreeDtor(&tree);
+        DestroyVarTable(&var_table);
+        return eStat;
+    }
+
     err_t restoreStat = LoadTree(args.database, &tree, &var_table);
     if (restoreStat != ERR_OK) {
         PRINT_DEBUG("ERROR OF RESTORE\n");
@@ -85,10 +94,7 @@ int main(const int argc, char * argv[]) {
     if (diffStat != ERR_OK) {
         printf(RED "Error of getting a derivative...\n" RESET);
         PRINT_DEBUG(YELLOW "Error code: %d\n" RESET, diffStat);
-    }
-
-    // TODO: pictureName into DiffCtor and CreatePlotImage into WriteDifReport ^
-    
+    }    
     
     DiffContextDtor(&ctx);
     TreeDtor(&tree);

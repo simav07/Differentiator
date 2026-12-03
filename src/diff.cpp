@@ -134,6 +134,8 @@ err_t OptimizeExpression(treeNode_t * node, const DiffContext * ctx) {
 static void WriteOptimizationStep(OptimizationContext * report, const char * message) {
 
     #ifdef FUN_REPORT
+    if (report->node->type == NODE_CONST || report->node->type == NODE_VAR) return;
+
     FILE * stream = report->ctx->reportStream;
     if (report->step == 0)
         BEGIN_ENUMERATE(stream);
@@ -143,6 +145,7 @@ static void WriteOptimizationStep(OptimizationContext * report, const char * mes
     BEGIN_EQUATION(stream);
     WriteTexFormula(stream, report->node, report->ctx->table);
     END_EQUATION(stream);
+    report->step++;
     #else
     (void)0;
     #endif
@@ -191,7 +194,6 @@ static err_t FoldConstant(treeNode_t * node, constValue_t * result, Optimization
         }
         IS_ERR_OK(SetNodeValue(node, NODE_CONST, MakeConstValue(*result)));
         WriteOptimizationStep(report, "Свёртка констант.");
-        report->step++;
         report->is_tree_changed = true;
         return ERR_OK;
     }
@@ -280,7 +282,6 @@ static err_t EliminateOneConst(treeNode_t * node, treeNode_t * elim_child, treeN
     err_t elimStat = ReplaceWithChild(node, replacement);
     IS_ERR_OK(elimStat);
     WriteOptimizationStep(report, "Упрощение с единицей.");
-    report->step++;
     report->is_tree_changed = true;
     return ERR_OK;
 }
@@ -327,7 +328,6 @@ static err_t EliminateZeroConst(treeNode_t * node, treeNode_t * elim_child, tree
     err_t elimStat = ReplaceWithChild(node, replacement);
     IS_ERR_OK(elimStat);
     WriteOptimizationStep(report, "Упрощение с нулём.");
-    report->step++;
     report->is_tree_changed = true;
     return ERR_OK;
 }
@@ -540,6 +540,16 @@ treeNode_t * DiffArcTg(const treeNode_t * node, const DiffContext * ctx) {
     treeNode_t * diffLeft = DIF_DL;
 
     return DO_DIV( diffLeft, DO_ADD(DIF_CONST(1), DO_DEG(COPY_DL, DIF_CONST(2))) );
+}
+
+treeNode_t * DiffExp(const treeNode_t * node, const DiffContext * ctx) {
+
+    ASSERT(node);
+    ASSERT(ctx);
+    ASSERT(IsIdPossible(ctx->diffId, ctx->table));
+
+    treeNode_t * diffLeft = DIF_DL;
+    return DO_MUL( CopySubTree(node), diffLeft );
 }
 
 static bool DependsOnVar(const treeNode_t * node, varId_t diffId) {

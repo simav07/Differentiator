@@ -39,6 +39,7 @@ enum NODE_OPER {
     OP_ARCSIN,
     OP_ARCCOS,
     OP_ARCTG,
+    OP_EXP,
 
     OP_COUNT,
 };
