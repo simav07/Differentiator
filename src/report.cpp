@@ -1,5 +1,6 @@
 #include "../include/report.h"
 #include "../include/diff.h"
+#include "../include/tailor.h"
 #include "../include/tree_io.h"
 #include "../include/operations.h"
 #include "../include/plot.h"
@@ -19,8 +20,8 @@ static const char * const MAIN_SUBSECTION = "Трактат о расчлене�
 
 static const char * const REPORT_SOURCE_PLACE = "Долгопрудный, 2026";
 
-static const char * const MIPT_LOGO_PATH  = "logo/mipt_logo.png";
-static const char * const FRKT_LOGO_PATH  = "logo/frkt_logo.png";
+static const char * const MIPT_LOGO_PATH  = "pictures/logo/mipt_logo.png";
+static const char * const FRKT_LOGO_PATH  = "pictures/logo/frkt_logo.png";
 static const char * const WORD_CLOUD_PATH = "pictures/phrases.png";
 
 static bool IsPriority(const treeNode_t * node);
@@ -72,15 +73,34 @@ err_t WriteDifReport(DiffContext * ctx, binTree * result) {
     WriteTexTitle(report, "Тейлор, мы все разложили");
     WRITE_TEX_MESSAGE(report, "Разложим исходное выражение по формуле Тейлора "
                               "в окрестности точки $x = 0$");
+    IS_ERR_OK(WriteTailorExpression(report, ctx));
 
-    // FIXME: hardcode
+    return ERR_OK;
+}
+
+err_t WriteTailorExpression(FILE * report, const DiffContext * ctx) {
+
+    ASSERT(report);
+    ASSERT(ctx);
+
+    WriteTexMessage(report, "Используя следующую формулу, внимательный читатель "
+                            "с легкостью восстановит ход рассуждений, так как "
+                            "задача разложения по формуле Тейлора слишком очевидна "
+                            "для подробного рассмотрения её в данном параграфе. ");
+    BEGIN_EQUATION(report);
+    fprintf(report, TAILOR_FORMULA_TEX);
+    END_EQUATION(report);
+    WriteTexMessage(report, "После нехитрых преобразований получим:");
+
+    const size_t order = 5;
     binTree tailor_tree = {};
     TreeCtor(&tailor_tree);
-    IS_ERR_OK(GetTailorExpression(ctx, 5, &tailor_tree));
+    IS_ERR_OK(GetTailorExpression(ctx, order, &tailor_tree));
 
     BEGIN_EQUATION(report);
     BEGIN_BOXED_EQUATION(report);
     WriteTexFormula(report, tailor_tree.ficPointer->left, ctx->table);
+    fprintf(report, "+o(x^{%zu})", order);
     END_BOXED_EQUATION(report);
     END_EQUATION(report);
 
@@ -238,6 +258,7 @@ static void WriteContentLabel(FILE * texStream) {
 
     ASSERT(texStream);
 
+    fprintf(texStream, "\\vspace*{1.5cm}\n");
     fprintf(texStream, "\\tableofcontents\n");
     fprintf(texStream, "\\newpage\n");
 }

@@ -270,6 +270,60 @@ void NodeDump(FILE * stream, const treeNode_t * node, const varTable_t * table) 
 
 }
 
+treeElem_t MakeConstValue(constValue_t value) {
+    
+    treeElem_t newValue = {};
+    newValue.constVal = value;
+    return newValue;
+}
+
+treeElem_t MakeVariableValue(varId_t value) {
+
+    treeElem_t newValue = {};
+    newValue.varVal = value;
+    return newValue;
+}
+
+treeElem_t MakeOperValue(operValue_t value) {
+
+    treeElem_t newValue = {};
+    newValue.opVal = value;
+    return newValue;
+}
+
+treeNode_t * CopySubTree(const treeNode_t * node) {
+
+    ASSERT(node);
+
+    if (NodeVerify(node) != ERR_OK) {
+        PRINT_DEBUG("Current node %p doesn't verified\n", node);
+        return NULL;
+    }
+
+    treeNode_t * newRoot = CreateNode(node->type, node->value);
+    if (!newRoot) return NULL;
+
+    if (node->left)  {
+        treeNode_t * newLeft = CopySubTree(node->left);
+        if (!newLeft) {
+            free(newRoot);
+            return NULL;
+        }
+        if (AttachLeft(newRoot, newLeft) != ERR_OK) return NULL;
+    }
+
+    if (node->right) {
+        treeNode_t * newRight = CopySubTree(node->right);
+        if (!newRight) {
+            free(newRoot);
+            return NULL;
+        }
+        if (AttachRight(newRoot, newRight) != ERR_OK) return NULL;
+    }
+
+    return newRoot;
+}
+
 bool IsRoot(const treeNode_t * node) {
 
     ASSERT(node);

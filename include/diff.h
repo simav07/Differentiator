@@ -25,12 +25,6 @@ struct DiffContext {
     constValue_t tangentPoint;
 };
 
-struct TailorContext {
-    treeNode_t * derivative;
-    varTable_t * table;
-    size_t count;
-};
-
 struct CmdArguments {
 
     const char * database;
@@ -62,17 +56,6 @@ err_t DiffContextCtor(DiffContext * ctx, const binTree * tree,
                       const varTable_t * table);
 err_t DiffContextDtor(DiffContext * ctx);
 
-err_t TailorContextCtor( const DiffContext * diff_ctx, 
-                         TailorContext * tailor_ctx, 
-                         varTable_t * tailor_table );
-err_t TailorContextDtor(TailorContext * tailor_ctx);
-
-err_t GetTailorExpression(const DiffContext * ctx, size_t order, binTree * result);
-err_t AttachTailorMember(treeNode_t * parent, treeNode_t * member);
-
-treeNode_t * CreateTailorMember(TailorContext * tailor_ctx,
-                                const DiffContext * ctx);
-
 // err_t WriteDifReport(DiffContext * ctx, binTree * result);
 
 err_t Differentiate(const DiffContext * ctx, binTree * result);
@@ -82,6 +65,10 @@ struct treeNode_t * TakeDerivative(const treeNode_t * node, const DiffContext * 
 err_t OptimizeExpression(treeNode_t * node, const DiffContext * ctx);
 
 err_t ComputeNode(const varTable_t * table, const treeNode_t * node, constValue_t * result);
+
+treeNode_t * MakeDifNode(enum NODE_TYPES type, treeElem_t value,
+                         treeNode_t * left, treeNode_t * right,
+                         const DiffContext * ctx);
 
 err_t ArgvParser(int argc, char * argv[], CmdArguments * args);
 

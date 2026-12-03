@@ -33,6 +33,7 @@ const char * const TEX_REPORT_FOLDER = "tex_report";
 const char * const PDF_REPORT_FOLDER = "pdf_report";
 
 err_t WriteDifReport(DiffContext * ctx, binTree * result);
+err_t WriteTailorExpression(FILE * report, const DiffContext * ctx);
 
 void BeginReportStep(FILE * reportStream, const treeNode_t * source, const VarTable * table);
 void EndReportStep(FILE * reportStream, const treeNode_t * source, const treeNode_t * derivative, const VarTable * table);

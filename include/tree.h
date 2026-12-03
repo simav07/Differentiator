@@ -104,6 +104,13 @@ void NodeDump (FILE * stream, const treeNode_t * node, const VarTable * table);
 err_t NodeVerify(const treeNode_t * node);
 err_t TreeVerify(const binTree * tree);
 
+treeNode_t * CopySubTree(const treeNode_t * node);
+
+treeElem_t MakeConstValue(constValue_t value);
+treeElem_t MakeVariableValue(varId_t value);
+treeElem_t MakeOperValue(operValue_t value);
+
+
 bool IsPoison(enum NODE_TYPES type);
 bool IsRoot  (const treeNode_t * node);
 
