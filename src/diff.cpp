@@ -57,6 +57,7 @@ err_t DiffContextCtor(DiffContext * ctx, const binTree * tree,
     ctx->drawGraph    = args->drawGraph;
     ctx->drawTangent  = args->drawTangent;
     ctx->tangentPoint = args->tangentPoint;
+    ctx->tailor       = args->tailor;
 
     return ERR_OK;
 }
@@ -103,8 +104,6 @@ err_t Differentiate(const DiffContext * ctx, binTree * result) {
 
 err_t OptimizeExpression(treeNode_t * node, const DiffContext * ctx) {
 
-    // ASSERT(tree);
-    // ASSERT(tree->ficPointer);
     ASSERT(node);
     ASSERT(NodeVerify(node) == ERR_OK);
     ASSERT(ctx);
@@ -147,9 +146,6 @@ static void WriteOptimizationStep(OptimizationContext * report, const char * mes
     #else
     (void)0;
     #endif
-
-    report->step++;
-    report->is_tree_changed = true;
 }
 
 static err_t FoldConstant(treeNode_t * node, constValue_t * result, OptimizationContext * report) {
@@ -195,6 +191,8 @@ static err_t FoldConstant(treeNode_t * node, constValue_t * result, Optimization
         }
         IS_ERR_OK(SetNodeValue(node, NODE_CONST, MakeConstValue(*result)));
         WriteOptimizationStep(report, "Свёртка констант.");
+        report->step++;
+        report->is_tree_changed = true;
         return ERR_OK;
     }
 
@@ -282,6 +280,8 @@ static err_t EliminateOneConst(treeNode_t * node, treeNode_t * elim_child, treeN
     err_t elimStat = ReplaceWithChild(node, replacement);
     IS_ERR_OK(elimStat);
     WriteOptimizationStep(report, "Упрощение с единицей.");
+    report->step++;
+    report->is_tree_changed = true;
     return ERR_OK;
 }
 
@@ -327,6 +327,8 @@ static err_t EliminateZeroConst(treeNode_t * node, treeNode_t * elim_child, tree
     err_t elimStat = ReplaceWithChild(node, replacement);
     IS_ERR_OK(elimStat);
     WriteOptimizationStep(report, "Упрощение с нулём.");
+    report->step++;
+    report->is_tree_changed = true;
     return ERR_OK;
 }
 
@@ -777,6 +779,7 @@ err_t ArgvParser(int argc, char * argv[], CmdArguments * args) {
         {"diffvar",  required_argument, 0, 'v'},
         {"graph",    no_argument,       0, 'g'},
         {"tang",     required_argument, 0, 't'},
+        {"tailor",   no_argument,       0, 'T'},
         {0, 0, 0, 0}
     };
 
@@ -789,6 +792,7 @@ err_t ArgvParser(int argc, char * argv[], CmdArguments * args) {
             case ('o'): args->reportFile = optarg; break;
             case ('v'): args->diffName   = optarg; break;
             case ('g'): args->drawGraph  = true;   break;
+            case ('T'): args->tailor     = true;   break;
             case ('t'): {
                 IS_ERR_OK(ParseTangentPoint(optarg, args));
                 break;

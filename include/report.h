@@ -53,7 +53,7 @@ void WriteTexSubsection(FILE * texStream, const char * message);
 void ReportStep(const DiffContext * ctx, const treeNode_t * source,
                 const treeNode_t * derivative);
 
-err_t WriteTexPlot(FILE * texStream, const char * plot_name);
+err_t WriteTexPlot(const DiffContext * ctx, const binTree * result);
 err_t InsertTexImage(FILE * stream, const char * path);
 
 err_t CompilePdfTex(const char * source_folder, const char * filename);

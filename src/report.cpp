@@ -9,8 +9,6 @@
 #include <errno.h>
 #include <string.h>
 
-// TODO: титульный слайд
-// TODO: оглавление документа
 // TODO: Источники в конце
 
 static const char * const MAIN_TITLE = "Дифференцировать нельзя помиловать";
@@ -62,7 +60,7 @@ err_t WriteDifReport(DiffContext * ctx, binTree * result) {
 
     IS_ERR_OK(OptimizeExpression(result->ficPointer->left, ctx));
 
-    WriteTexSubsection(report, "Действительно очевидно, что получается выражение:");
+    WriteTexSubsection(report, "Отсюда очевидно, что получается выражение:");
 
     BEGIN_EQUATION(report);
     BEGIN_BOXED_EQUATION(report);
@@ -70,10 +68,9 @@ err_t WriteDifReport(DiffContext * ctx, binTree * result) {
     END_BOXED_EQUATION(report);
     END_EQUATION(report);
 
-    WriteTexTitle(report, "Тейлор, мы все разложили");
-    WRITE_TEX_MESSAGE(report, "Разложим исходное выражение по формуле Тейлора "
-                              "в окрестности точки $x = 0$");
     IS_ERR_OK(WriteTailorExpression(report, ctx));
+
+    IS_ERR_OK(WriteTexPlot(ctx, result));
 
     return ERR_OK;
 }
@@ -82,6 +79,12 @@ err_t WriteTailorExpression(FILE * report, const DiffContext * ctx) {
 
     ASSERT(report);
     ASSERT(ctx);
+
+    if (!ctx->tailor) return ERR_OK;
+
+    WriteTexTitle(report, "Тейлор, мы все разложили");
+    WRITE_TEX_MESSAGE(report, "Разложим исходное выражение по формуле Тейлора "
+                              "в окрестности точки $x = 0$");
 
     WriteTexMessage(report, "Используя следующую формулу, внимательный читатель "
                             "с легкостью восстановит ход рассуждений, так как "
@@ -430,17 +433,30 @@ void WriteTexMessage(FILE * texStream, const char * message) {
     fprintf(texStream, "\n\n%s\n\n", message);
 }
 
-err_t WriteTexPlot(FILE * texStream, const char * plot_name) {
+err_t WriteTexPlot(const DiffContext * ctx, const binTree * result) {
 
-    ASSERT(texStream);
-    ASSERT(plot_name);
+    ASSERT(ctx);
+    ASSERT(result);
+    ASSERT(result->ficPointer);
+    if (!ctx->drawGraph) return ERR_OK;
+
+    WriteTexTitle(ctx->reportStream, "График исходного выражения.");
+    WriteTexMessage(ctx->reportStream, 
+                        "Наконец построим график исходной функции. Как легко видеть, функция "
+                        "ведёт себя именно так, как показано на графике. Внимательному читателю "
+                        "предлагается убедиться в этом самостоятельно: достаточно выбрать произвольное "
+                        "$x$, вычислить $f(x)$ и повторить процедуру для всех остальных $x$. \\\\ "
+                        "Проведём также касательную. Её наклон, как нетрудно заметить, равен производной, "
+                        "которую мы без всякого труда вычисляли на предыдущих страницах.");
+
+    const char * plot_name = "plot.png";
+    
+    IS_ERR_OK(CreatePlotImage(ctx, result->ficPointer->left, plot_name));
 
     char plot_path[MAX_PATH] = "";
     IS_ERR_OK(GetFilePath(PLOTS_FOLDER, plot_name, plot_path, MAX_PATH));
     
-    WriteTexTitle(texStream, "График исходного выражения");
-
-    IS_ERR_OK(InsertTexImage(texStream, plot_path));
+    IS_ERR_OK(InsertTexImage(ctx->reportStream, plot_path));
 
     return ERR_OK;
 }

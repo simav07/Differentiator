@@ -23,6 +23,7 @@ struct DiffContext {
     bool drawGraph;
     bool drawTangent;
     constValue_t tangentPoint;
+    bool tailor;
 };
 
 struct CmdArguments {
@@ -33,6 +34,7 @@ struct CmdArguments {
     bool drawGraph;
     bool drawTangent;
     constValue_t tangentPoint;
+    bool tailor;
 };
 
 const char * const CACHE_FOLDER    = "cache";
@@ -45,7 +47,8 @@ const char * const CMD_HELP_INFO = "Use flags: --database <input.txt>\n "
                                    "--output <output.tex>\n "
                                    "--diffvar <variable> if it is needed\n "
                                    "--graph if it is needed\n "
-                                   "--tang <value> tangent point for diffvar\n";
+                                   "--tang <value> tangent point for diffvar\n "
+                                   "--tailor\n";
 
 // ---------------------------------------------------------------
 // Functions

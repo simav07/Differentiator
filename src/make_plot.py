@@ -63,14 +63,15 @@ def CreateGraph(tex_str, derivative_tex, var_name, x_range, out_dir, filename, t
         if not np.all(np.isfinite(y_vals)):
             raise ValueError("Function has non-finite values in the plot range")
 
-        t_vals = f(tangent_point) + derivative(tangent_point) * (x_vals - tangent_point) # broadcasting
-
         if np.isscalar(y_vals):
             y_vals = np.full_like(x_vals, y_vals)
 
         fig, ax = plt.subplots(figsize=(10, 6))
         ax.plot(x_vals, y_vals, label=f"$f({var_name}) = {tex_str}$", color='#1f77b4', linewidth=2)
-        ax.plot(x_vals, t_vals, label=f"$t({var_name}) = {derivative_tex}$", color="red", linewidth=2)
+        
+        if tangent_point is not None:
+            t_vals = f(tangent_point) + derivative(tangent_point) * (x_vals - tangent_point) # broadcasting
+            ax.plot(x_vals, t_vals, label=f"$t({var_name}) = {derivative_tex}$", color="red", linewidth=2)
 
         ax.axhline(0, color='black', linewidth=1)
         ax.axvline(0, color='black', linewidth=1)
