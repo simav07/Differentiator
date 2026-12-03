@@ -35,6 +35,8 @@ static const size_t MAX_PATH = 512;
 static void WriteTitlePage(FILE * texStream);
 static void WriteContentLabel(FILE * texStream);
 
+static void WriteReportSources(FILE * report);
+
 err_t WriteDifReport(DiffContext * ctx, binTree * result) {
 
     ASSERT(ctx);
@@ -70,6 +72,8 @@ err_t WriteDifReport(DiffContext * ctx, binTree * result) {
 
     IS_ERR_OK(WriteTexPlot(ctx, result));
 
+    WriteReportSources(report);
+
     return ERR_OK;
 }
 
@@ -81,13 +85,11 @@ err_t WriteTailorExpression(FILE * report, const DiffContext * ctx) {
     if (!ctx->tailor) return ERR_OK;
 
     WriteTexTitle(report, "Тейлор, мы все разложили");
-    WRITE_TEX_MESSAGE(report, "Разложим исходное выражение по формуле Тейлора "
-                              "в окрестности точки $x = 0$");
+    WRITE_TEX_MESSAGE(report, "Воспользуемся более изощренным способом издевательства над функцией - "
+                              "разложим её в ряд Тейлора в окрестности точки $x = 0$");
 
-    WriteTexMessage(report, "Используя следующую формулу, внимательный читатель "
-                            "с легкостью восстановит ход рассуждений, так как "
-                            "задача разложения по формуле Тейлора слишком очевидна "
-                            "для подробного рассмотрения её в данном параграфе. ");
+    WRITE_TEX_MESSAGE(report, "Используя следующую формулу, внимательный читатель "
+                              "с легкостью восстановит ход рассуждений.");
     BEGIN_EQUATION(report);
     fprintf(report, TAILOR_FORMULA_TEX);
     END_EQUATION(report);
@@ -99,7 +101,7 @@ err_t WriteTailorExpression(FILE * report, const DiffContext * ctx) {
     END_EQUATION(report);
 
     #ifdef FUN_REPORT
-    WriteTexMessage(report, "Для не столь внимательного читателя все же приведу"
+    WriteTexMessage(report, "Для не столь внимательного читателя все же приведу "
                             "ход вычислений.");
     #endif // FUN_REPORT
 
@@ -486,6 +488,24 @@ err_t WriteTexPlot(const DiffContext * ctx, const binTree * result) {
     IS_ERR_OK(InsertTexImage(ctx->reportStream, plot_path));
 
     return ERR_OK;
+}
+
+static void WriteReportSources(FILE * report) {
+    
+    ASSERT(report);
+
+    fprintf(report, "\\nextpage");
+    WriteTexTitle(report, "Источники");
+
+    BEGIN_ENUMERATE(report);
+    ITEM(report);
+    fprintf(report, "Простенькие предложения Людмилы Николаевны.\n");
+    ITEM(report);
+    fprintf(report, "Collective mind, также известный как КР.\n");
+    ITEM(report);
+    fprintf(report, "\"Примеры и контрпримеры в курсе математического анализа\" "
+                    "- by unknown принимающий на коллоквиуме.");
+    END_ENUMERATE(report);
 }
 
 static err_t GetFilePath(const char * folder, const char * name,

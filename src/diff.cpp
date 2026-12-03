@@ -5,8 +5,6 @@
 
 #include <errno.h>
 
-// TODO: how to collect constants like e, pi and etc
-
 static bool DependsOnVar(const treeNode_t * node, varId_t diffId);
 
 struct OptimizationContext {
@@ -121,8 +119,6 @@ err_t OptimizeExpression(treeNode_t * node, const DiffContext * ctx) {
     #ifdef FUN_REPORT
     if (optimization.step != 0) END_ENUMERATE(report);
     #endif
-
-    // WRITE_TEX_MESSAGE(report, "Готово! Число упрощений: %zu.", optimization.step);
 
     IS_ERR_OK(NodeVerify(node));
     HTML_MESSAGE(ctx->logStream, "Expression after optimization:");

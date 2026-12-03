@@ -39,6 +39,7 @@ int main(const int argc, char * argv[]) {
         return tableStat;
     }
 
+    // Hardcode ------------------------------
     varId_t diffId = 0;
     err_t registerStat = RegisterVariable(&var_table, "x", &diffId);
     if (registerStat != ERR_OK) {
@@ -46,7 +47,6 @@ int main(const int argc, char * argv[]) {
         DestroyVarTable(&var_table);
         return registerStat;
     }
-
     varId_t eId = 0;
     err_t eStat = RegisterVariable(&var_table, "e", &eId);
     if (eStat == ERR_OK) eStat = SetVarValue(eId, &var_table, 2.72);
@@ -55,7 +55,8 @@ int main(const int argc, char * argv[]) {
         DestroyVarTable(&var_table);
         return eStat;
     }
-
+    // ---------------------------------------
+    
     err_t restoreStat = LoadTree(args.database, &tree, &var_table);
     if (restoreStat != ERR_OK) {
         PRINT_DEBUG("ERROR OF RESTORE\n");

@@ -62,8 +62,6 @@ def CreateGraph(tex_str, derivative_tex, var_name, x_range, out_dir, filename, t
 
         x_vals = np.linspace(x_range[0], x_range[1], 1000)
         y_vals = f(x_vals)
-        if not np.all(np.isfinite(y_vals)):
-            raise ValueError("Function has non-finite values in the plot range")
 
         if np.isscalar(y_vals):
             y_vals = np.full_like(x_vals, y_vals)
