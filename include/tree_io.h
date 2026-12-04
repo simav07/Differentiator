@@ -12,7 +12,7 @@ void PrintTreeInfix(FILE * stream, const treeNode_t * node, const varTable_t * t
 
 err_t LoadTree(const char * filename, binTree * tree, varTable_t * table);
 
-err_t FillOrderDataBuffer(const char * filename, char ** buffer);
+err_t FillBuffer(const char * filename, char ** buffer);
 
 err_t MakeTree(const char ** buffer, treeNode_t * parent, treeNode_t ** newTree, varTable_t * table);
 

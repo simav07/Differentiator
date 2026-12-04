@@ -57,7 +57,7 @@ err_t LoadTree(const char * filename, binTree * tree, varTable_t * table) {
      tree->ficPointer->right != NULL)) return ERR_OCCUPIED;
 
     char * buffer  = NULL;
-    err_t fillStat = FillOrderDataBuffer(filename, &buffer);
+    err_t fillStat = FillBuffer(filename, &buffer);
     IS_ERR_OK(fillStat);
 
     const char * cursor = buffer;
@@ -81,7 +81,7 @@ err_t LoadTree(const char * filename, binTree * tree, varTable_t * table) {
     return ERR_OK;
 }
 
-err_t FillOrderDataBuffer(const char * filename, char ** buffer) {
+err_t FillBuffer(const char * filename, char ** buffer) {
 
     ASSERT(filename);
     ASSERT(buffer);

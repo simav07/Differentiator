@@ -50,7 +50,7 @@ err_t WriteDifReport(DiffContext * ctx, binTree * result) {
 
     // TODO: Introduction
 
-    WriteTexTitle(report, "Найдем простенькую производную.");
+    WriteTexTitle(report, "Дифференцировать, нельзя помиловать.");
 
     BEGIN_EQUATION((report));
     WriteTexFormula(report, ctx->sourceRoot, ctx->table);
@@ -68,19 +68,28 @@ err_t WriteDifReport(DiffContext * ctx, binTree * result) {
     END_BOXED_EQUATION(report);
     END_EQUATION(report);
 
-    IS_ERR_OK(WriteTailorExpression(report, ctx));
+    binTree tailor_tree = {};
+    err_t tailorStat = WriteTailorExpression(report, ctx, &tailor_tree);
+    if (tailorStat != ERR_OK) {
+        TreeDtor(&tailor_tree);
+        return tailorStat;
+    }
 
-    IS_ERR_OK(WriteTexPlot(ctx, result));
+    const treeNode_t * tailor = tailor_tree.ficPointer ? tailor_tree.ficPointer->left : NULL;
+    err_t plotStat = WriteTexPlot(ctx, result, tailor);
+    TreeDtor(&tailor_tree);
+    IS_ERR_OK(plotStat);
 
     WriteReportSources(report);
 
     return ERR_OK;
 }
 
-err_t WriteTailorExpression(FILE * report, const DiffContext * ctx) {
+err_t WriteTailorExpression(FILE * report, const DiffContext * ctx, binTree * tailor_tree) {
 
     ASSERT(report);
     ASSERT(ctx);
+    ASSERT(tailor_tree);
 
     if (!ctx->tailor) return ERR_OK;
 
@@ -106,15 +115,14 @@ err_t WriteTailorExpression(FILE * report, const DiffContext * ctx) {
     #endif // FUN_REPORT
 
     const size_t order = 5;
-    binTree tailor_tree = {};
-    TreeCtor(&tailor_tree);
-    IS_ERR_OK(GetTailorExpression(ctx, order, &tailor_tree));
+    IS_ERR_OK(TreeCtor(tailor_tree));
+    IS_ERR_OK(GetTailorExpression(ctx, order, tailor_tree));
 
     WriteTexSubsection(report, "Полученное разложение: ");
 
     BEGIN_EQUATION(report);
     BEGIN_BOXED_EQUATION(report);
-    WriteTexFormula(report, tailor_tree.ficPointer->left, ctx->table);
+    WriteTexFormula(report, tailor_tree->ficPointer->left, ctx->table);
     fprintf(report, "+o(x^{%zu})", order);
     END_BOXED_EQUATION(report);
     END_EQUATION(report);
@@ -462,7 +470,8 @@ void WriteTexMessage(FILE * texStream, const char * message) {
     fprintf(texStream, "\n\n%s\n\n", message);
 }
 
-err_t WriteTexPlot(const DiffContext * ctx, const binTree * result) {
+err_t WriteTexPlot(const DiffContext * ctx, const binTree * result,
+                   const treeNode_t * tailor) {
 
     ASSERT(ctx);
     ASSERT(result);
@@ -480,7 +489,7 @@ err_t WriteTexPlot(const DiffContext * ctx, const binTree * result) {
 
     const char * plot_name = "plot.png";
     
-    IS_ERR_OK(CreatePlotImage(ctx, result->ficPointer->left, plot_name));
+    IS_ERR_OK(CreatePlotImage(ctx, result->ficPointer->left, tailor, plot_name));
 
     char plot_path[MAX_PATH] = "";
     IS_ERR_OK(GetFilePath(PLOTS_FOLDER, plot_name, plot_path, MAX_PATH));
@@ -494,7 +503,7 @@ static void WriteReportSources(FILE * report) {
     
     ASSERT(report);
 
-    fprintf(report, "\\nextpage");
+    fprintf(report, "\\newpage");
     WriteTexTitle(report, "Источники");
 
     BEGIN_ENUMERATE(report);

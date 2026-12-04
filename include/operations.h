@@ -28,5 +28,6 @@ struct Operation {
 
 const struct Operation * GetOperationInfo(operValue_t operNum);
 
+operValue_t GetOperationId(const char * name, const size_t len);
 
 #endif

@@ -20,6 +20,7 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 OUTPUT_DIR = os.path.abspath(os.path.join(SCRIPT_DIR, "..", FOLDER))
 
 X_RANGE = (-15, 15)
+DELTA = 1
 
 LATEX_E = r"\mathrm{e}"
 
@@ -44,6 +45,7 @@ def ParseArguments(argv=None):
     parser.add_argument("--diffvar", default="x")
     parser.add_argument("--graph", action="store_true")
     parser.add_argument("--tang", type=float)
+    parser.add_argument("--tailor", type=Path)
     return parser.parse_args(argv)
 
 def ParseTexFormula(tex_str):
@@ -52,60 +54,72 @@ def ParseTexFormula(tex_str):
         tex_str = tex_str.replace(r"\operatorname{" + name + "}", command)
     return parse_latex(tex_str)
 
+def CreateGraph(tex_str, derivative_tex, var_name, x_range, out_dir, filename, tangent_point=None, tailor_tex=None):
 
-def CreateGraph(tex_str, derivative_tex, var_name, x_range, out_dir, filename, tangent_point=None):
+    var_symbol = sp.Symbol(var_name)
+    expr = ParseTexFormula(tex_str)
+    f = sp.lambdify(var_symbol, expr, modules=['numpy'])
 
-    try:
-        var_symbol = sp.Symbol(var_name)
-        expr = ParseTexFormula(tex_str)
-        f = sp.lambdify(var_symbol, expr, modules=['numpy'])
+    x_vals = np.linspace(x_range[0], x_range[1], 1000)
+    y_vals = f(x_vals)
+    
+    if np.isscalar(y_vals):
+        y_vals = np.full_like(x_vals, y_vals)
 
-        x_vals = np.linspace(x_range[0], x_range[1], 1000)
-        y_vals = f(x_vals)
+    fig, (ax, ax_zoomed) = plt.subplots(2, 1, figsize=(10, 6))
 
-        if np.isscalar(y_vals):
-            y_vals = np.full_like(x_vals, y_vals)
+    ax.plot(x_vals, y_vals, label=f"$f({var_name}) = {tex_str}$", color='#1f77b4', linewidth=3)
 
-        fig, ax = plt.subplots(figsize=(10, 6))
-        ax.plot(x_vals, y_vals, label=f"$f({var_name}) = {tex_str}$", color='#1f77b4', linewidth=2)
+    ax.set_xlim(x_range)
+    ax.set_title(f"График: ${tex_str}$", fontsize=14)
+    ax.set_xlabel(f"${var_name}$", fontsize=12)
+    ax.set_ylabel(f"$f({var_name})$", fontsize=12)
+    ax.legend(fontsize=12)
+    ax.grid(True, linestyle='--', alpha=0.6)
+
+    ax_zoomed.plot(x_vals, y_vals, color="#1f77b4", linewidth=3)
+    ax_zoomed.set_xlim(tangent_point - DELTA, tangent_point + DELTA)
+    ax_zoomed.set_ylim(f(tangent_point) - DELTA, f(tangent_point) + DELTA)
+    ax_zoomed.set_title("Некоторая дельта окрестность точки касания")
+    ax_zoomed.grid(True, linestyle="--", alpha=0.6)
         
-        if tangent_point is not None:
-            derivative_expr = ParseTexFormula(derivative_tex)
-            derivative = sp.lambdify(var_symbol, derivative_expr, modules=['numpy'])
-            t_vals = f(tangent_point) + derivative(tangent_point) * (x_vals - tangent_point) # broadcasting
-            ax.plot(x_vals, t_vals, label=f"Касательная при ${var_name} = {tangent_point:g}$", color="red", linewidth=2)
+    if tangent_point is not None:
+        derivative_expr = ParseTexFormula(derivative_tex)
+        derivative = sp.lambdify(var_symbol, derivative_expr, modules=['numpy'])
+        t_vals = f(tangent_point) + derivative(tangent_point) * (x_vals - tangent_point) # broadcasting
+        ax.plot(x_vals, t_vals, label=f"Касательная при ${var_name} = {tangent_point:g}$", color="red", linewidth=1.5)
+        ax_zoomed.plot(x_vals, t_vals, color="red", linewidth=1.5)
+    
+    tailor_point = tangent_point
 
-        ax.axhline(0, color='black', linewidth=1)
-        ax.axvline(0, color='black', linewidth=1)
-        ax.set_xlim(x_range)
-        ax.grid(True, linestyle='--', alpha=0.6)
+    if tailor_tex is not None:
+        tailor_expr = ParseTexFormula(tailor_tex)
+        tailor = sp.lambdify(var_symbol, tailor_expr, modules=['numpy'])
+        tailor_y_vals = tailor(x_vals)
+        # ax.plot(x_vals, tailor_y_vals, label="Mr. Тейлор", color="green", linewidth=2)
+        ax_zoomed.plot(x_vals, tailor_y_vals, color="green", linewidth=2)
 
-        ax.set_title(f"График: ${tex_str}$", fontsize=14)
-        ax.set_xlabel(f"${var_name}$", fontsize=12)
-        ax.set_ylabel(f"$f({var_name})$", fontsize=12)
-        ax.legend(fontsize=12)
+    os.makedirs(out_dir, exist_ok=True)
+    full_path = os.path.join(out_dir, filename)
 
-        os.makedirs(out_dir, exist_ok=True)
-        full_path = os.path.join(out_dir, filename)
-        
-        plt.savefig(full_path, dpi=300, bbox_inches='tight')
-        plt.close(fig)
-        
-        print(f"Image saved: {full_path}")
+    fig.subplots_adjust(hspace=0.45)
 
-    except Exception as e:
-        print(f"Error of building a plot for '{tex_str}': {e}", file=sys.stderr)
-        return False
+    plt.savefig(full_path, dpi=300, bbox_inches='tight')
+    plt.close(fig)
+    
+    print(f"Image saved: {full_path}")
 
     return True
 
 
 args = ParseArguments()
+
 if not args.graph and args.tang is None:
     sys.exit(0)
 
-tex_formula = args.formula_path.read_text(encoding="utf-8").strip()
+tex_formula    = args.formula_path.read_text(encoding="utf-8").strip()
 tex_derivative = args.derivative_path.read_text(encoding="utf-8").strip()
+tex_tailor     = args.tailor.read_text(encoding="utf-8").strip() if args.tailor is not None else None
 
-if not CreateGraph(tex_formula, tex_derivative, args.diffvar, X_RANGE, OUTPUT_DIR, args.picture_name, args.tang):
+if not CreateGraph(tex_formula, tex_derivative, args.diffvar, X_RANGE, OUTPUT_DIR, args.picture_name, args.tang, tex_tailor):
     sys.exit(1)

@@ -33,7 +33,7 @@ const char * const TEX_REPORT_FOLDER = "tex_report";
 const char * const PDF_REPORT_FOLDER = "pdf_report";
 
 err_t WriteDifReport(DiffContext * ctx, binTree * result);
-err_t WriteTailorExpression(FILE * report, const DiffContext * ctx);
+err_t WriteTailorExpression(FILE * report, const DiffContext * ctx, binTree * tailor_tree);
 
 void BeginReportStep(FILE * reportStream, const treeNode_t * source, const VarTable * table);
 void EndReportStep(FILE * reportStream, const treeNode_t * source, const treeNode_t * derivative, const VarTable * table);
@@ -54,7 +54,8 @@ void WriteTexSubsection(FILE * texStream, const char * message);
 void ReportStep(const DiffContext * ctx, const treeNode_t * source,
                 const treeNode_t * derivative);
 
-err_t WriteTexPlot(const DiffContext * ctx, const binTree * result);
+err_t WriteTexPlot(const DiffContext * ctx, const binTree * result,
+                   const treeNode_t * tailor);
 err_t InsertTexImage(FILE * stream, const char * path);
 
 err_t CompilePdfTex(const char * source_folder, const char * filename);

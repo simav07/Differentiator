@@ -42,6 +42,7 @@ enum NODE_OPER {
     OP_EXP,
 
     OP_COUNT,
+    OP_NONE,
 };
 
 typedef double         constValue_t;
@@ -77,6 +78,24 @@ struct binTree {
 const enum NODE_TYPES TREE_POISON = NODE_NONE;
 
 const size_t MAX_NODE_MESSAGE = 128;
+
+treeNode_t * CreateTypeNode( NODE_TYPES type,
+                             treeElem_t value,
+                             treeNode_t * left,
+                             treeNode_t * right);
+
+// -------------------------------------------------
+// DSL
+// -------------------------------------------------
+
+#define CREATE_MUL(left, right) (CreateTypeNode(NODE_OP, MakeOperValue(OP_MUL), left, right))
+#define CREATE_DIV(left, right) (CreateTypeNode(NODE_OP, MakeOperValue(OP_DIV), left, right))
+#define CREATE_SUB(left, right) (CreateTypeNode(NODE_OP, MakeOperValue(OP_SUB), left, right))
+#define CREATE_ADD(left, right) (CreateTypeNode(NODE_OP, MakeOperValue(OP_ADD), left, right))
+#define CREATE_DEG(left, right) (CreateTypeNode(NODE_OP, MakeOperValue(OP_DEG), left, right))
+#define CREATE_LN(left)         (CreateTypeNode(NODE_OP, MakeOperValue(OP_LN),  left, NULL))
+#define CREATE_SIN(left)        (CreateTypeNode(NODE_OP, MakeOperValue(OP_SIN), left, NULL))
+#define CREATE_COS(left)        (CreateTypeNode(NODE_OP, MakeOperValue(OP_COS), left, NULL))
 
 err_t TreeCtor(binTree * tree);
 void  TreeDtor(binTree * tree);

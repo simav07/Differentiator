@@ -129,6 +129,19 @@ const struct Operation * GetOperationInfo(operValue_t operNum) {
     return &OPERATIONS[operNum];
 }
 
+operValue_t GetOperationId(const char * name, const size_t len) {
+
+    ASSERT(name);
+
+    for (size_t i = 0; i < OP_COUNT; i++) {
+
+        if (strncmp(name, OPERATIONS[i].symbol, len)) return (operValue_t)(i);
+
+    }
+
+    return OP_NONE;
+}
+
 static err_t CalcAdd(constValue_t left, constValue_t right, constValue_t * result) {
 
     ASSERT(result);

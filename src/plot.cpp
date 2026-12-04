@@ -8,6 +8,7 @@ static err_t WriteTempFormula(const char * file_path, const treeNode_t * root,
                               const varTable_t * table);
 
 err_t CreatePlotImage(const DiffContext * ctx, const treeNode_t * derivative,
+                      const treeNode_t * tailor,
                       const char * picture_name) {
 
     ASSERT(ctx);
@@ -25,6 +26,18 @@ err_t CreatePlotImage(const DiffContext * ctx, const treeNode_t * derivative,
     err_t derivativeStat = WriteTempFormula(derivative_path, derivative, ctx->table);
     IS_ERR_OK(derivativeStat);
 
+    char tailor_arg[MAX_SYS_MESSAGE] = "";
+    if (tailor) {
+        char tailor_path[MAX_PATH_LEN] = "";
+        IS_ERR_OK(GetCacheFile("tailor.txt", tailor_path, MAX_PATH_LEN));
+
+        err_t tailorStat = WriteTempFormula(tailor_path, tailor, ctx->table);
+        IS_ERR_OK(tailorStat);
+
+        int printStat = snprintf(tailor_arg, sizeof(tailor_arg), "--tailor \"%s\"", tailor_path);
+        if (printStat < 0 || printStat >= sizeof(tailor_arg)) return ERR_SNPRINTF;
+    }
+
     const char * diff_var = GetVarName(ctx->diffId, ctx->table);
 
     char tangent_arg[MAX_SYS_MESSAGE] = "";
@@ -35,14 +48,15 @@ err_t CreatePlotImage(const DiffContext * ctx, const treeNode_t * derivative,
 
     char buffer[MAX_SYS_MESSAGE] = "";
     int printStat = snprintf(buffer, sizeof(buffer),
-                            "python \"src/%s\" \"%s\" \"%s\" \"%s\" --diffvar \"%s\" %s %s",
+                            "python \"src/%s\" \"%s\" \"%s\" \"%s\" --diffvar \"%s\" %s %s %s",
                              PYTHON_PLOT_SCRIPT,
                              picture_name,
                              formula_path,
                              derivative_path,
                              (diff_var != NULL) ? diff_var : "x",
                              (ctx->drawGraph)   ? "--graph" : "",
-                             tangent_arg);
+                             tangent_arg,
+                             tailor_arg);
     if (printStat < 0 || printStat >= sizeof(buffer)) return ERR_SNPRINTF;
     if (system(buffer) != 0) return ERR_SYSTEM;
 

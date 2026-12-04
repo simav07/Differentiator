@@ -270,6 +270,26 @@ void NodeDump(FILE * stream, const treeNode_t * node, const varTable_t * table) 
 
 }
 
+treeNode_t * CreateTypeNode( NODE_TYPES type,
+                             treeElem_t value,
+                             treeNode_t * left,
+                             treeNode_t * right) {
+
+    ASSERT(left);
+
+    treeNode_t * result = CreateNode(type, value);
+    if (!result) return NULL;
+
+    if (AttachLeft(result, left) != ERR_OK) return NULL;
+    
+    if (right) {
+        if (AttachRight(result, right) != ERR_OK)
+            return NULL;
+    }
+
+    return result;
+}
+
 treeElem_t MakeConstValue(constValue_t value) {
     
     treeElem_t newValue = {};
