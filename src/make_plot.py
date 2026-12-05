@@ -19,8 +19,8 @@ FOLDER = "plots"
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 OUTPUT_DIR = os.path.abspath(os.path.join(SCRIPT_DIR, "..", FOLDER))
 
-X_RANGE = (-4, 4)
-Y_RANGE = (-7, 7)
+X_RANGE = (-2, 2)
+Y_RANGE = (-5, 5)
 DELTA = 0.08
 
 LATEX_E = r"\mathrm{e}"
@@ -93,8 +93,9 @@ def CreateGraph(tex_str, derivative_tex, var_name, x_range, out_dir, filename, t
         t_vals = f(tangent_point) + derivative(tangent_point) * (x_vals - tangent_point) # broadcasting
         ax.plot(x_vals, t_vals, label=f"Касательная при ${var_name} = {tangent_point:g}$", color="green", linewidth=1.5)
         ax_zoomed.plot(x_vals, t_vals, label=f"Касательная при ${var_name} = {tangent_point:g}$", color="green", linewidth=1.5)
-        ax_zoomed.plot(tangent_point, f(tangent_point), marker='o', color='red', markersize=8)
-    
+        ax_zoomed.plot(tangent_point, f(tangent_point), marker='o', color='red', markersize=6)
+        ax.plot(tangent_point, f(tangent_point), marker='o', color='red', markersize=5)
+
     if tailor_tex is not None:
         tailor_expr = ParseTexFormula(tailor_tex)
         tailor = sp.lambdify(var_symbol, tailor_expr, modules=['numpy'])

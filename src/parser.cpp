@@ -377,7 +377,7 @@ void PrintSyntaxError(Tokenizer * tkn, const char * file,
     for (size_t i = 0; i < tkn->cursor; i++)
         fprintf(stderr, "~");
 
-    fprintf(stderr, "^ ~~~~~~\n");
+    fprintf(stderr, "^~~~~~~~~~~~\n");
     fprintf(stderr, RESET);
     abort();
 }
