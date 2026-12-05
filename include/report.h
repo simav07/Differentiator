@@ -19,6 +19,8 @@ struct DiffContext;
 #define ITEM(stream)            fprintf(stream, "\\item ")
 #define END_ENUMERATE(stream)   fprintf(stream, "\\end{enumerate}\n")
 
+#define NEWPAGE(stream) fprintf(stream, "\\newpage\n")
+
 #define WRITE_TEX_MESSAGE(texStream, format, ...) fprintf(texStream,    \
                                                     "\\vspace{0.5cm}\n" \
                                                     "\n\n" format "\n\n", ##__VA_ARGS__)

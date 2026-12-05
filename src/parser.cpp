@@ -2,12 +2,15 @@
 {16 + 3 * 2}
 
 G ::= E$
-E ::= T{['+' '-']T}*
-T ::= S{['*' '/']S}*
-S ::= {' '}* D {' '}*
-D ::= P{'^'P}?
-P ::= '('E')' | ['sin', 'cos', 'tg', 'ctg', 'exp', 'ln', 'arcsin', 'arccos', 'arctg'] | V | N
+E ::= T{[+ -]T}*
+T ::= D{[* /]D}*
+D ::= P{^P}?
+P ::= '('E')' | [sin, cos, tg, ctg, exp, ln, arcsin, arccos, arctg] | V | N
+V ::= [A-Za-z_][A-Za-z_0-9]*
 N ::= [-]?['0' - '9']+
+
+Изотерические языки программирования (Шекспир)
+ded32.ru Даня Байгушев - трансляция
 */
 
 #include "ctype.h"

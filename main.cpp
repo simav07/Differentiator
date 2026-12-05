@@ -6,8 +6,6 @@
 
 #include "direct.h"
 
-// TODO: dump with tablet of variables
-
 static err_t MakeCacheFolder(const char * folder_name) {
 
     ASSERT(folder_name);

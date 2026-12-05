@@ -19,8 +19,9 @@ FOLDER = "plots"
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 OUTPUT_DIR = os.path.abspath(os.path.join(SCRIPT_DIR, "..", FOLDER))
 
-X_RANGE = (-15, 15)
-DELTA = 1
+X_RANGE = (-4, 4)
+Y_RANGE = (-7, 7)
+DELTA = 0.08
 
 LATEX_E = r"\mathrm{e}"
 
@@ -60,44 +61,48 @@ def CreateGraph(tex_str, derivative_tex, var_name, x_range, out_dir, filename, t
     expr = ParseTexFormula(tex_str)
     f = sp.lambdify(var_symbol, expr, modules=['numpy'])
 
-    x_vals = np.linspace(x_range[0], x_range[1], 1000)
+    x_vals = np.linspace(x_range[0], x_range[1], 4000)
     y_vals = f(x_vals)
     
     if np.isscalar(y_vals):
         y_vals = np.full_like(x_vals, y_vals)
 
-    fig, (ax, ax_zoomed) = plt.subplots(2, 1, figsize=(10, 6))
+    fig, (ax, ax_zoomed) = plt.subplots(2, 1, figsize=(15, 9))
 
     ax.plot(x_vals, y_vals, label=f"$f({var_name}) = {tex_str}$", color='#1f77b4', linewidth=3)
 
     ax.set_xlim(x_range)
+    ax.set_ylim(Y_RANGE)
     ax.set_title(f"График: ${tex_str}$", fontsize=14)
     ax.set_xlabel(f"${var_name}$", fontsize=12)
     ax.set_ylabel(f"$f({var_name})$", fontsize=12)
     ax.legend(fontsize=12)
     ax.grid(True, linestyle='--', alpha=0.6)
 
-    ax_zoomed.plot(x_vals, y_vals, color="#1f77b4", linewidth=3)
-    ax_zoomed.set_xlim(tangent_point - DELTA, tangent_point + DELTA)
-    ax_zoomed.set_ylim(f(tangent_point) - DELTA, f(tangent_point) + DELTA)
+    ax_zoomed.plot(x_vals, y_vals, label=f"$f({var_name} = {tex_str})$", color="#1f77b4", linewidth=3)
+    zoom_point = tangent_point if tangent_point is not None else 0
+    zoom_value = f(zoom_point)
+    ax_zoomed.set_xlim(zoom_point - DELTA, zoom_point + DELTA)
+    ax_zoomed.set_ylim(zoom_value - DELTA, zoom_value + DELTA)
     ax_zoomed.set_title("Некоторая дельта окрестность точки касания")
     ax_zoomed.grid(True, linestyle="--", alpha=0.6)
-        
+
     if tangent_point is not None:
         derivative_expr = ParseTexFormula(derivative_tex)
         derivative = sp.lambdify(var_symbol, derivative_expr, modules=['numpy'])
         t_vals = f(tangent_point) + derivative(tangent_point) * (x_vals - tangent_point) # broadcasting
-        ax.plot(x_vals, t_vals, label=f"Касательная при ${var_name} = {tangent_point:g}$", color="red", linewidth=1.5)
-        ax_zoomed.plot(x_vals, t_vals, color="red", linewidth=1.5)
+        ax.plot(x_vals, t_vals, label=f"Касательная при ${var_name} = {tangent_point:g}$", color="green", linewidth=1.5)
+        ax_zoomed.plot(x_vals, t_vals, label=f"Касательная при ${var_name} = {tangent_point:g}$", color="green", linewidth=1.5)
+        ax_zoomed.plot(tangent_point, f(tangent_point), marker='o', color='red', markersize=8)
     
-    tailor_point = tangent_point
-
     if tailor_tex is not None:
         tailor_expr = ParseTexFormula(tailor_tex)
         tailor = sp.lambdify(var_symbol, tailor_expr, modules=['numpy'])
-        tailor_y_vals = tailor(x_vals)
-        # ax.plot(x_vals, tailor_y_vals, label="Mr. Тейлор", color="green", linewidth=2)
-        ax_zoomed.plot(x_vals, tailor_y_vals, color="green", linewidth=2)
+        tailor_y_vals = np.broadcast_to(tailor(x_vals), x_vals.shape)
+        ax_zoomed.plot(x_vals, tailor_y_vals, label="Mr. Тайлер", color="red",
+                       linestyle="--", linewidth=2)
+
+    ax_zoomed.legend(fontsize=12)
 
     os.makedirs(out_dir, exist_ok=True)
     full_path = os.path.join(out_dir, filename)

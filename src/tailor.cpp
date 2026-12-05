@@ -97,7 +97,7 @@ static err_t TailorContextCtor( const DiffContext * diff_ctx,
     varId_t diff_id = diff_ctx->diffId;
     ASSERT(IsIdPossible(diff_id, diff_ctx->table));
 
-    const constValue_t tailor_value = 0;
+    const constValue_t tailor_value = diff_ctx->tangentPoint;
     varId_t var_id = 0;
 
     IS_ERR_OK(RegisterVariable(tailor_table, diff_ctx->table->variables[diff_id].name,
@@ -167,8 +167,23 @@ static treeNode_t * CreateTailorMember(TailorContext * tailor_ctx,
         return NULL;
     }
 
+    treeNode_t * offset = var_node;
+    if (ctx->tangentPoint != 0) {
+        treeNode_t * center = CreateNode(NODE_CONST, MakeConstValue(ctx->tangentPoint));
+        if (center)
+            offset = MakeDifNode(NODE_OP, MakeOperValue(OP_SUB), var_node, center, ctx);
+        if (!center || !offset) {
+            free(center);
+            free(var_node);
+            free(coeff);
+            free(deg_value);
+            free(divisor);
+            return NULL;
+        }
+    }
+
     treeNode_t * ratio = MakeDifNode(NODE_OP, MakeOperValue(OP_DIV), coeff, divisor, ctx);
-    treeNode_t * power = MakeDifNode(NODE_OP, MakeOperValue(OP_DEG), var_node, deg_value, ctx);
+    treeNode_t * power = MakeDifNode(NODE_OP, MakeOperValue(OP_DEG), offset, deg_value, ctx);
     return MakeDifNode(NODE_OP, MakeOperValue(OP_MUL), ratio, power, ctx);
 }
 

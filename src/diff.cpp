@@ -5,10 +5,8 @@
 
 #include <errno.h>
 
-static bool DependsOnVar(const treeNode_t * node, varId_t diffId);
 
 struct OptimizationContext {
-    // const binTree * tree;
     const treeNode_t * node;
     const DiffContext * ctx;
     size_t step;
@@ -116,10 +114,6 @@ err_t OptimizeExpression(treeNode_t * node, const DiffContext * ctx) {
         ConstElimination(node, &result, &optimization);
     } while (optimization.is_tree_changed);
 
-    #ifdef FUN_REPORT
-    if (optimization.step != 0) END_ENUMERATE(report);
-    #endif
-
     IS_ERR_OK(NodeVerify(node));
     HTML_MESSAGE(ctx->logStream, "Expression after optimization:");
     DIF_LOGGING(ctx->logStream, node, ctx->table);
@@ -133,10 +127,7 @@ static void WriteOptimizationStep(OptimizationContext * report, const char * mes
     if (report->node->type == NODE_CONST || report->node->type == NODE_VAR) return;
 
     FILE * stream = report->ctx->reportStream;
-    if (report->step == 0)
-        BEGIN_ENUMERATE(stream);
 
-    ITEM(stream);
     fprintf(stream, "%s\n", message);
     BEGIN_EQUATION(stream);
     WriteTexFormula(stream, report->node, report->ctx->table);
@@ -548,96 +539,7 @@ treeNode_t * DiffExp(const treeNode_t * node, const DiffContext * ctx) {
     return DO_MUL( CopySubTree(node), diffLeft );
 }
 
-static bool DependsOnVar(const treeNode_t * node, varId_t diffId) {
-
-    if (!node) return false;
-    if (node->type == NODE_VAR) return node->value.varVal == diffId;
-    if (node->type != NODE_OP)  return false;
-
-    return DependsOnVar(node->left, diffId) || DependsOnVar(node->right, diffId);
-}
-
-static treeNode_t * DiffConstOperExponent(const treeNode_t * node, const DiffContext * ctx) {
-
-    ASSERT(node);
-    ASSERT(ctx);
-
-    treeNode_t * diffRight = DIF_DR;
-
-    return DO_MUL( DO_MUL(DO_DEG(COPY_DL, COPY_DR), DO_LN(COPY_DL)), diffRight );
-}
-
-static treeNode_t * DiffOperConstExponent(const treeNode_t * node, const DiffContext * ctx) {
-
-    ASSERT(node);
-    ASSERT(ctx);
-
-    treeNode_t * diffLeft = DIF_DL;
-    if (N_RIGHT->type == NODE_CONST && N_RIGHT->value.constVal == 1) return diffLeft;
-
-    return DO_MUL( DO_MUL(COPY_DR, DO_DEG(COPY_DL, DO_SUB(COPY_DR, DIF_CONST(1)))), diffLeft );
-}
-
-static treeNode_t * DiffOperOperExponent(const treeNode_t * node, const DiffContext * ctx) {
-
-    ASSERT(node);
-    ASSERT(ctx);
-
-    treeNode_t * diffLeft  = DIF_DL;
-    treeNode_t * diffRight = DIF_DR;
-
-    return DO_MUL( DO_DEG(COPY_DL, COPY_DR),
-                   DO_ADD( DO_MUL(diffRight, DO_LN(COPY_DL)),
-                           DO_MUL(COPY_DR, DO_DIV(diffLeft, COPY_DL)) ) );
-}
-
-static treeNode_t * DiffConstVarExponent(const treeNode_t * node, const DiffContext * ctx) {
-
-    ASSERT(node);
-    ASSERT(ctx);
-
-    return DO_MUL( DO_DEG(COPY_DL, COPY_DR), DO_LN(COPY_DL) );
-}
-
-static treeNode_t * DiffVarConstExponent(const treeNode_t * node, const DiffContext * ctx) {
-
-    ASSERT(node);
-    ASSERT(ctx);
-
-    return DO_MUL( COPY_DR, DO_DEG(COPY_DL, DO_SUB(COPY_DR, DIF_CONST(1))) );
-}
-
-static treeNode_t * DiffVarVarExponent(const treeNode_t * node, const DiffContext * ctx) {
-
-    if (N_RIGHT->value.varVal != ctx->diffId) return DiffVarConstExponent(node, ctx);
-    if (N_LEFT->value.varVal  != ctx->diffId) return DiffConstVarExponent(node, ctx);
-
-    return DO_MUL( DO_DEG(COPY_DL, COPY_DR), DO_ADD(DO_LN(COPY_DL), DIF_CONST(1)) );
-}
-
-static treeNode_t * DiffVarOperExponent(const treeNode_t * node, const DiffContext * ctx) {
-
-    if (N_LEFT->value.varVal != ctx->diffId) return DiffConstOperExponent(node, ctx);
-    if (!DependsOnVar(N_RIGHT, ctx->diffId)) return DiffVarConstExponent(node, ctx);
-
-    treeNode_t * diffRight = DIF_DR;
-
-    return DO_MUL( DO_DEG(COPY_DL, COPY_DR),
-                   DO_ADD( DO_MUL(diffRight, DO_LN(COPY_DL)), DO_DIV(COPY_DR, COPY_DL) ) );
-}
-
-static treeNode_t * DiffOperVarExponent(const treeNode_t * node, const DiffContext * ctx) {
-
-    if (N_RIGHT->value.varVal != ctx->diffId) return DiffOperConstExponent(node, ctx);
-    if (!DependsOnVar(N_LEFT, ctx->diffId))   return DiffConstVarExponent(node, ctx);
-
-    treeNode_t * diffLeft = DIF_DL;
-
-    return DO_MUL( DO_DEG(COPY_DL, COPY_DR),
-                   DO_ADD( DO_LN(COPY_DL), DO_MUL(COPY_DR, DO_DIV(diffLeft, COPY_DL)) ) );
-}
-
-treeNode_t * DiffDeg(const treeNode_t * node, const DiffContext * ctx) {
+treeNode_t * DiffPow(const treeNode_t * node, const DiffContext * ctx) {
 
     ASSERT(node);
     ASSERT(node->left);
@@ -645,41 +547,44 @@ treeNode_t * DiffDeg(const treeNode_t * node, const DiffContext * ctx) {
     ASSERT(ctx);
     ASSERT(IsIdPossible(ctx->diffId, ctx->table));
 
-    NODE_TYPES left_type  = node->left->type;
-    NODE_TYPES right_type = node->right->type;
+    const bool exp_const  = !FindDifVariable(N_RIGHT, ctx->diffId);
+    const bool base_const = !FindDifVariable(N_LEFT, ctx->diffId);
 
-    if (left_type == NODE_CONST && right_type == NODE_CONST)
+    if (base_const && exp_const)
         return DIF_CONST(0);
 
-    if (left_type == NODE_CONST && right_type == NODE_VAR)
-        return DiffConstVarExponent(node, ctx);
+    if (base_const)
+        return DO_MUL( DO_MUL(DO_DEG(COPY_DL, COPY_DR), DO_LN(COPY_DL)), DIF_DR );
 
-    if (left_type == NODE_CONST && right_type == NODE_OP)
-        return DiffConstOperExponent(node, ctx);
+    if (exp_const) {
+        if (N_RIGHT->type == NODE_CONST && N_RIGHT->value.constVal == 1) return DIF_DL;
 
-    if (left_type == NODE_VAR && right_type == NODE_CONST)
-        return DiffVarConstExponent(node, ctx);
+        treeNode_t * reduced_power = DO_DEG(COPY_DL, DO_SUB(COPY_DR, DIF_CONST(1)));
+        return DO_MUL( DO_MUL(COPY_DR, reduced_power), DIF_DL );
+    }
 
-    if (left_type == NODE_VAR && right_type == NODE_VAR)
-        return DiffVarVarExponent(node, ctx);
+    treeNode_t * exponent_term = DO_MUL(DIF_DR, DO_LN(COPY_DL));
+    treeNode_t * base_term = DO_MUL(COPY_DR, DO_DIV(DIF_DL, COPY_DL));
 
-    if (left_type == NODE_VAR && right_type == NODE_OP)
-        return DiffVarOperExponent(node, ctx);
-
-    if (left_type == NODE_OP && right_type == NODE_CONST)
-        return DiffOperConstExponent(node, ctx);
-
-    if (left_type == NODE_OP && right_type == NODE_VAR)
-        return DiffOperVarExponent(node, ctx);
-
-    if (left_type == NODE_OP && right_type == NODE_OP)
-        return DiffOperOperExponent(node, ctx);
-
-    return NULL;
+    return DO_MUL( DO_DEG(COPY_DL, COPY_DR), DO_ADD(exponent_term, base_term) );
 }
 
-//!  Main function for getting a derivative of some math function
-// TODO: TakeDerivative(treeNode_t * node, const DiffContext * ctx);
+bool FindDifVariable(const treeNode_t * node, varId_t diffId) {
+
+    ASSERT(node);
+
+    if (node->type == NODE_VAR && node->value.varVal == diffId)
+        return true;
+
+    if (!node->left && !node->right)
+        return false;
+
+    bool left_result  = (node->left)  ? FindDifVariable(node->left, diffId) : false;
+    bool right_result = (node->right) ? FindDifVariable(node->right, diffId) : false;
+
+    return left_result || right_result;
+}
+
 struct treeNode_t * TakeDerivative(const treeNode_t * node, const DiffContext * ctx) {
 
     ASSERT(node);

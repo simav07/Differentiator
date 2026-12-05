@@ -93,7 +93,7 @@ static const struct Operation OPERATIONS[OP_COUNT] = {
     {.symbol = "/",  .nArgs = 2, .priority = 3, .differentiate = DiffDiv,
      .operation = CalcDiv, .texRule = PrintDiv, .comment = OP_COMMENTS[OP_DIV]},
     
-    {.symbol = "^",  .nArgs = 2, .priority = 2, .differentiate = DiffDeg,
+    {.symbol = "^",  .nArgs = 2, .priority = 2, .differentiate = DiffPow,
      .operation = CalcDeg, .texRule = PrintDeg, .comment = OP_COMMENTS[OP_DEG]},
 
     {.symbol = "sin",    .nArgs = 1, .priority = 2, .differentiate = DiffSin,

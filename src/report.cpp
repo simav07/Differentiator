@@ -7,6 +7,7 @@
 
 #include <direct.h>
 #include <errno.h>
+#include <stdlib.h>
 #include <string.h>
 
 // TODO: Источники в конце
@@ -95,7 +96,8 @@ err_t WriteTailorExpression(FILE * report, const DiffContext * ctx, binTree * ta
 
     WriteTexTitle(report, "Тейлор, мы все разложили");
     WRITE_TEX_MESSAGE(report, "Воспользуемся более изощренным способом издевательства над функцией - "
-                              "разложим её в ряд Тейлора в окрестности точки $x = 0$");
+                              "разложим её в ряд Тейлора в окрестности точки $x_0 = %lg$",
+                              ctx->tangentPoint);
 
     WRITE_TEX_MESSAGE(report, "Используя следующую формулу, внимательный читатель "
                               "с легкостью восстановит ход рассуждений.");
@@ -123,7 +125,10 @@ err_t WriteTailorExpression(FILE * report, const DiffContext * ctx, binTree * ta
     BEGIN_EQUATION(report);
     BEGIN_BOXED_EQUATION(report);
     WriteTexFormula(report, tailor_tree->ficPointer->left, ctx->table);
-    fprintf(report, "+o(x^{%zu})", order);
+    if (ctx->tangentPoint == 0)
+        fprintf(report, "+o(x^{%zu})", order);
+    else
+        fprintf(report, "+o((x%+lg)^{%zu})", -ctx->tangentPoint, order);
     END_BOXED_EQUATION(report);
     END_EQUATION(report);
 
@@ -315,9 +320,19 @@ static void PrintTexLeaf(FILE * texStream, const treeNode_t * node, const varTab
         return;
     }
 
-    const bool negative = (node->type == NODE_CONST && node->value.constVal < 0);
+    char number[32] = "";
+    snprintf(number, sizeof(number), "%lg", node->value.constVal);
+
+    char * exponent = strchr(number, 'e');
+    if (exponent) {
+        *exponent = '\0';
+        fprintf(texStream, "(%s\\cdot 10^{%d})", number, atoi(exponent + 1));
+        return;
+    }
+
+    const bool negative = node->value.constVal < 0;
     if (negative) fprintf(texStream, "(");
-    PrintNodeValue(texStream, node, table);
+    fprintf(texStream, "%s", number);
     if (negative) fprintf(texStream, ")");
 }
 
@@ -478,6 +493,7 @@ err_t WriteTexPlot(const DiffContext * ctx, const binTree * result,
     ASSERT(result->ficPointer);
     if (!ctx->drawGraph) return ERR_OK;
 
+    NEWPAGE(ctx->reportStream);
     WriteTexTitle(ctx->reportStream, "График исходного выражения.");
     WriteTexMessage(ctx->reportStream, 
                         "Наконец построим график исходной функции. Как легко видеть, функция "
@@ -514,6 +530,8 @@ static void WriteReportSources(FILE * report) {
     ITEM(report);
     fprintf(report, "\"Примеры и контрпримеры в курсе математического анализа\" "
                     "- by unknown принимающий на коллоквиуме.");
+    ITEM(report);
+    fprintf(report, "\"Тайлера здесь нет.\"");
     END_ENUMERATE(report);
 }
 

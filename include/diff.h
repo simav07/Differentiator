@@ -67,6 +67,8 @@ struct treeNode_t * TakeDerivative(const treeNode_t * node, const DiffContext * 
 
 err_t OptimizeExpression(treeNode_t * node, const DiffContext * ctx);
 
+bool FindDifVariable(const treeNode_t * node, varId_t diffId);
+
 err_t ComputeNode(const varTable_t * table, const treeNode_t * node, constValue_t * result);
 
 treeNode_t * MakeDifNode(enum NODE_TYPES type, treeElem_t value,
@@ -83,7 +85,7 @@ treeNode_t * DiffAdd(const treeNode_t * node, const DiffContext * ctx);
 treeNode_t * DiffSub(const treeNode_t * node, const DiffContext * ctx);
 treeNode_t * DiffMul(const treeNode_t * node, const DiffContext * ctx);
 treeNode_t * DiffDiv(const treeNode_t * node, const DiffContext * ctx);
-treeNode_t * DiffDeg(const treeNode_t * node, const DiffContext * ctx);
+treeNode_t * DiffPow(const treeNode_t * node, const DiffContext * ctx);
 treeNode_t * DiffLn (const treeNode_t * node, const DiffContext * ctx);
 
 treeNode_t * DiffSin   (const treeNode_t * node, const DiffContext * ctx);
