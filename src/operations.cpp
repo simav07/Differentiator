@@ -135,7 +135,7 @@ operValue_t GetOperationId(const char * name, const size_t len) {
 
     for (size_t i = 0; i < OP_COUNT; i++) {
 
-        if (strncmp(name, OPERATIONS[i].symbol, len)) return (operValue_t)(i);
+        if (strncmp(name, OPERATIONS[i].symbol, len) == 0) return (operValue_t)(i);
 
     }
 

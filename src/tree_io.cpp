@@ -2,6 +2,7 @@
 #include "../include/file_io.h"
 #include "../include/operations.h"
 #include "../include/variables.h"
+#include "../include/parser.h"
 
 static enum NODE_TYPES GetOperatorType(const char * operBuffer);
 static err_t GetConstValue(const char * operBuffer, constValue_t * newValue);
@@ -63,7 +64,8 @@ err_t LoadTree(const char * filename, binTree * tree, varTable_t * table) {
     const char * cursor = buffer;
 
     treeNode_t * newRoot = NULL;
-    err_t makeStat = MakeTree(&cursor, tree->ficPointer, &newRoot, table);
+    
+    err_t makeStat = MakeTree(&cursor, &newRoot, table);
 
     if (makeStat != ERR_OK || !newRoot) {
         if (newRoot) {
@@ -97,7 +99,7 @@ err_t FillBuffer(const char * filename, char ** buffer) {
 }
 
 // const char * buffer = "(30(10##)(20##))";
-
+/*
 err_t MakeTree(const char ** buffer, treeNode_t * parent, treeNode_t ** newTree, varTable_t * table) {
 
     ASSERT(buffer);
@@ -157,7 +159,8 @@ err_t MakeTree(const char ** buffer, treeNode_t * parent, treeNode_t ** newTree,
     
     ASSERT(*buffer);
     return ERR_RESTORE;
-}
+} 
+*/
 
 const char * ReadBuffer(const char * beginData, enum NODE_TYPES * type, treeElem_t * data, varTable_t * table) {
 
